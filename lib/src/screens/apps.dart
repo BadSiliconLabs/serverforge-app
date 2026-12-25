@@ -123,6 +123,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
   final Map<String, List<int>?> _leaf = {};
   final Set<String> _hosts = {}; // the hosts this view may show: the app's, and Authelia's
   String? _signIn; // script that signs the web client in, run once on its first page
+  String _plainPage = '/System/Info/Public'; // a page of the same host that does not start the web client
   bool _ready = true; // false while the sign-in detour runs (a spinner covers it)
 
   @override
@@ -150,7 +151,12 @@ class _WebAppScreenState extends State<WebAppScreen> {
           if (e.code != 404) rethrow; // no single sign-on account: the app's own login shows
         }
       }
-      if ('${widget.service['name']}'.toLowerCase() == 'jellyfin') _signIn = await _jellyfinSignIn();
+      final app = '${widget.service['name']}'.toLowerCase();
+      if (app == 'jellyfin') _signIn = await _jellyfinSignIn();
+      if (app == 'navidrome') {
+        _signIn = await _navidromeSignIn();
+        _plainPage = '/rest/ping.view';
+      }
       if ('${widget.service['name']}'.toLowerCase() == 'jellyseerr') await _seerrSignIn(url);
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -165,7 +171,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
       _c = c;
       // the web client must not be running while its sign-in is written (it would write its own state
       // back): go to a plain JSON page of the same host first, sign in there, then open the app
-      final first = _signIn == null ? url : url.replace(path: '/System/Info/Public', query: null, fragment: null);
+      final first = _signIn == null ? url : url.replace(path: _plainPage, query: null, fragment: null);
       _ready = _signIn == null;
       // flutter build ... --dart-define=SF_WEBVIEW_DEBUG=true: inspect the web views from Chrome on a computer
       if (const bool.fromEnvironment('SF_WEBVIEW_DEBUG')) await AndroidWebViewController.enableDebugging(true);
@@ -191,6 +197,28 @@ class _WebAppScreenState extends State<WebAppScreen> {
       };
       return '(function(){var s=${jsonEncode(server)};s.ManualAddress=location.origin;s.DateLastAccessed=Date.now();'
           'localStorage.setItem("jellyfin_credentials",JSON.stringify({Servers:[s]}));})();';
+    } on ApiError {
+      return null; // its own login page shows
+    }
+  }
+
+  /// Navidrome's web client keeps its sign-in in localStorage (as its own login page would write it).
+  Future<String?> _navidromeSignIn() async {
+    try {
+      final r = await widget.gw.post('/api/v1/sessions/navidrome') as Map;
+      final a = r['auth'] as Map;
+      final items = {
+        'token': a['token'],
+        'userId': a['id'],
+        'name': a['name'] ?? a['username'],
+        'username': a['username'],
+        'role': a['isAdmin'] == true ? 'admin' : 'regular',
+        'subsonic-salt': a['subsonicSalt'],
+        'subsonic-token': a['subsonicToken'],
+        'is-authenticated': 'true',
+        if (a['avatar'] != null) 'avatar': a['avatar'],
+      };
+      return '(function(){var s=${jsonEncode(items)};for(var k in s){localStorage.setItem(k,String(s[k]));}})();';
     } on ApiError {
       return null; // its own login page shows
     }

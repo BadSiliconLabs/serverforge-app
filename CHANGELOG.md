@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Navidrome (Music) opens signed in: the server's account for admins, their own for family accounts.
 - Jellyseerr opens signed in, with the same Jellyfin account (needs serverforge's gateway after 1.9.0).
 
 ## 0.4.0
