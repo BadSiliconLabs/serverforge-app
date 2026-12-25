@@ -25,6 +25,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
   String? _error;
   bool _busy = false;
   String? _status; // after a restart here (the overview's status is older)
+  bool _updated = false;
 
   String get name => '${widget.container['name']}';
 
@@ -70,11 +71,47 @@ class _ContainerScreenState extends State<ContainerScreen> {
     }
   }
 
+  Future<void> _update() async {
+    if (!await confirm(
+      context,
+      'Update $name?',
+      'It is recreated on the newer image already downloaded, and stops for a minute. If it does not come up healthy, '
+          'the old image is put back on its own.',
+      'Update',
+    )) {
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await widget.gw.post('/api/v1/containers/${Uri.encodeComponent(name)}/update') as Map;
+      if (mounted) toast(context, '$name now runs the new ${r['image'] ?? 'image'}');
+      setState(() {
+        _updated = true;
+        _status = 'updated just now';
+      });
+    } catch (e) {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            icon: const Icon(Icons.history_rounded),
+            title: const Text('Not updated'),
+            content: Text(errText(e)),
+            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final c = widget.container;
-    final up = '${_status ?? c['status'] ?? ''}'.toLowerCase().startsWith(RegExp(r'up|restarted'));
+    final up = '${_status ?? c['status'] ?? ''}'.toLowerCase().startsWith(RegExp(r'up|restarted|updated'));
     return Scaffold(
       appBar: AppBar(
         title: Text(name),
@@ -108,7 +145,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
                         Text(
                           [
                             '${c['version'] ?? c['image'] ?? ''}',
-                            if (c['update_ready'] == true) 'a newer image is ready',
+                            if (c['update_ready'] == true && !_updated) 'a newer image is ready',
                           ].where((e) => e.isNotEmpty).join(' · '),
                           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                         ),
@@ -126,6 +163,15 @@ class _ContainerScreenState extends State<ContainerScreen> {
               ),
             ),
           ),
+          if (c['update_ready'] == true && !_updated)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _update,
+                icon: const Icon(Icons.system_update_alt_rounded),
+                label: const Text('Update to the newer image'),
+              ),
+            ),
           Expanded(
             child: _error != null
                 ? EmptyState(icon: Icons.error_outline_rounded, text: _error!)
