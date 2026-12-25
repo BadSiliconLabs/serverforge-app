@@ -6,6 +6,7 @@ import 'apps.dart';
 import 'media.dart';
 import 'overview.dart';
 import 'server.dart';
+import 'want_shared.dart';
 
 /// One server, signed in. Family accounts see Media, Apps and Account; admins also Overview and Server.
 class HomeScreen extends StatefulWidget {
@@ -31,6 +32,19 @@ class _HomeScreenState extends State<HomeScreen> {
       (dest(Icons.person_outline, Icons.person, 'Account'), AccountTab(gw: gw)),
     ];
     final i = _i.clamp(0, tabs.length - 1);
+    final shared = app.shared;
+    if (shared != null) {
+      app.shared = null;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => mounted
+            ? Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => WantSharedScreen(gw: gw, text: shared),
+                ),
+              )
+            : null,
+      );
+    }
     // back goes to the first tab, then leaves the app
     return PopScope(
       canPop: i == 0,

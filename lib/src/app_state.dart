@@ -14,6 +14,13 @@ class AppState extends ChangeNotifier {
   /// A message for the server list (a session that ended on its own), shown once.
   String? notice;
 
+  /// Text another app shared, waiting until a server is open.
+  String? shared;
+  void share(String text) {
+    shared = text;
+    notifyListeners();
+  }
+
   Future<void> load() async {
     servers = await Store.load();
     loaded = true;

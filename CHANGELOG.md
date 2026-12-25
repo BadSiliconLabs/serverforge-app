@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Share a title from any app (IMDb, a browser, a message: "Share > Get with serverforge"): it is looked up
+  (the title from the shared text or a TMDB link, the year named first) and got, or kept as known, with one
+  tap. It waits until you are signed in.
+- Family accounts open Jellyfin signed in too (needs the gateway from 2026-12-25 03:30 or later).
+
 ## 0.3.0
 
 - Plugins (Server > Plugins, admins): every service on the server that has plugins, in one place.

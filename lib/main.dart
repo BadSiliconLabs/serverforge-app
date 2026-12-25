@@ -46,11 +46,28 @@ class _GateState extends State<_Gate> with WidgetsBindingObserver {
   bool? _unlocked;
   DateTime? _away;
 
+  static const _share = MethodChannel('serverforge/share');
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _unlock();
+    _share.setMethodCallHandler((call) async {
+      if (call.method == 'shared') await _takeShared();
+    });
+    _takeShared();
+  }
+
+  Future<void> _takeShared() async {
+    try {
+      final text = await _share.invokeMethod<String>('take');
+      if (text != null && text.trim().isNotEmpty && mounted) AppScope.of(context).share(text);
+    } on PlatformException {
+      // not on Android
+    } on MissingPluginException {
+      // not on Android
+    }
   }
 
   @override
