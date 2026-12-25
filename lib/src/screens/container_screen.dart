@@ -90,13 +90,32 @@ class _ContainerScreenState extends State<ContainerScreen> {
         _status = 'updated just now';
       });
     } catch (e) {
+      final log = e is ApiError ? ((e.body?['log'] as List?) ?? const []).map((l) => '$l').toList() : const <String>[];
+      if (e is ApiError && e.body?['rolled_back'] == true) setState(() => _updated = true); // nothing newer is left
       if (mounted) {
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             icon: const Icon(Icons.history_rounded),
             title: const Text('Not updated'),
-            content: Text(errText(e)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(errText(e)),
+                if (log.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text('What the new one said:', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFF0E0C10), borderRadius: BorderRadius.circular(10)),
+                    child: SelectableText(log.map(shortTime).join('\n'), style: mono.copyWith(fontSize: 11, color: const Color(0xFFDAD3DC))),
+                  ),
+                ],
+              ],
+            ),
             actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
           ),
         );

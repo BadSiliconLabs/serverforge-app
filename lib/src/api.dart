@@ -9,7 +9,8 @@ import 'keyfile.dart';
 class ApiError implements Exception {
   final int code;
   final String message;
-  ApiError(this.code, this.message);
+  final Map? body; // the whole answer, when it says more than the error
+  ApiError(this.code, this.message, [this.body]);
   @override
   String toString() => message;
 }
@@ -125,7 +126,7 @@ class Gateway {
     }
     if (res.statusCode >= 400) {
       final msg = data is Map && data['error'] is String ? data['error'] as String : 'The server answered ${res.statusCode}';
-      throw ApiError(res.statusCode, msg);
+      throw ApiError(res.statusCode, msg, data is Map ? data : null);
     }
     return data;
   }
