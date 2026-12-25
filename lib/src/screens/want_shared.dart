@@ -112,7 +112,11 @@ class _WantSharedScreenState extends State<WantSharedScreen> {
             ),
           ),
           if (_msg != null) Padding(padding: const EdgeInsets.all(16), child: Text(_msg!)),
-          for (final x in _results.take(12)) LookupTile(x: x, done: _done.contains('${x['want']}'), onGet: () => _get(x), onKnow: () => _get(x, know: true)),
+          for (final x in _results.take(12))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: LookupTile(x: x, done: _done.contains('${x['want']}'), onGet: () => _get(x), onKnow: () => _get(x, know: true)),
+            ),
         ],
       ),
     );

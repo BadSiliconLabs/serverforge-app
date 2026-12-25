@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// Docker's "2026-12-25T09:32:52.625354222Z text" as "09:32:52 text" (the date is today's, mostly).
@@ -73,40 +74,92 @@ class _ContainerScreenState extends State<ContainerScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final c = widget.container;
+    final up = '${_status ?? c['status'] ?? ''}'.toLowerCase().startsWith(RegExp(r'up|restarted'));
     return Scaffold(
       appBar: AppBar(
         title: Text(name),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _busy ? null : _load),
-          IconButton(icon: const Icon(Icons.restart_alt), tooltip: 'Restart', onPressed: _busy ? null : _restart),
-        ],
+        actions: [IconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', onPressed: _busy ? null : _load)],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            dense: true,
-            title: Text([c['version'] ?? c['image'], _status ?? c['status']].whereType<Object>().join(' · ')),
-            subtitle: c['update_ready'] == true ? const Text('A newer image is ready') : null,
-            trailing: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(20)),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: up ? Forge.ok : Forge.bad,
+                      boxShadow: [BoxShadow(color: (up ? Forge.ok : Forge.bad).withValues(alpha: 0.7), blurRadius: 8)],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${_status ?? c['status'] ?? ''}', style: Theme.of(context).textTheme.titleSmall),
+                        Text(
+                          [
+                            '${c['version'] ?? c['image'] ?? ''}',
+                            if (c['update_ready'] == true) 'a newer image is ready',
+                          ].where((e) => e.isNotEmpty).join(' · '),
+                          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _busy ? null : _restart,
+                    icon: _busy
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.restart_alt_rounded),
+                    label: const Text('Restart'),
+                  ),
+                ],
+              ),
+            ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: _error != null
-                ? EmptyState(icon: Icons.error_outline, text: _error!)
+                ? EmptyState(icon: Icons.error_outline_rounded, text: _error!)
                 : _lines == null
                 ? const Center(child: CircularProgressIndicator())
                 : _lines!.isEmpty
-                ? const EmptyState(icon: Icons.notes, text: 'Nothing in its log yet.')
+                ? const EmptyState(icon: Icons.notes_rounded, text: 'Nothing in its log yet.')
                 : Container(
-                    color: cs.surfaceContainerLowest,
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    decoration: BoxDecoration(color: const Color(0xFF0E0C10), borderRadius: BorderRadius.circular(16)),
+                    clipBehavior: Clip.antiAlias,
                     child: Scrollbar(
                       controller: _scroll,
                       child: ListView.builder(
                         controller: _scroll,
                         padding: const EdgeInsets.all(12),
                         itemCount: _lines!.length,
-                        itemBuilder: (_, i) => SelectableText(_lines![i], style: mono.copyWith(fontSize: 11.5)),
+                        itemBuilder: (_, i) {
+                          final l = _lines![i];
+                          final bad = RegExp(r'\b(ERROR|FATAL|CRITICAL|panic|Traceback)\b', caseSensitive: false).hasMatch(l);
+                          final warn = !bad && RegExp(r'\b(WARN|WARNING)\b', caseSensitive: false).hasMatch(l);
+                          return SelectableText(
+                            l,
+                            style: mono.copyWith(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: bad
+                                  ? const Color(0xFFFF8A8A)
+                                  : warn
+                                  ? const Color(0xFFFFC46B)
+                                  : const Color(0xFFDAD3DC),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),

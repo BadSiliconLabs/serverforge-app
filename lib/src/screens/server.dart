@@ -182,7 +182,8 @@ class _ServerTabState extends State<ServerTab> {
 class PlanScreen extends StatefulWidget {
   final Gateway gw;
   final Map<String, String> changes;
-  const PlanScreen({super.key, required this.gw, required this.changes});
+  final List<String>? modules; // only these modules run (an add-on's settings); null: the whole config
+  const PlanScreen({super.key, required this.gw, required this.changes, this.modules});
   @override
   State<PlanScreen> createState() => _PlanScreenState();
 }
@@ -206,7 +207,7 @@ class _PlanScreenState extends State<PlanScreen> {
 
   Future<void> _makePlan() async {
     try {
-      final r = await widget.gw.post('/api/v1/plan', {'set': widget.changes}) as Map;
+      final r = await widget.gw.post('/api/v1/plan', {'set': widget.changes, 'modules': ?widget.modules}) as Map;
       setState(() {
         _plan = r['plan'] as Map?;
         _token = r['approval_token'] as String?;

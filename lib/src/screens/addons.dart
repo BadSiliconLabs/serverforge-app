@@ -856,7 +856,7 @@ class _SettingsBlockState extends State<_SettingsBlock> {
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => PlanScreen(gw: widget.host.widget.gw, changes: Map.of(_changes)),
+                  builder: (_) => PlanScreen(gw: widget.host.widget.gw, changes: Map.of(_changes), modules: [widget.host.widget.name]),
                 ),
               );
               _changes.clear();

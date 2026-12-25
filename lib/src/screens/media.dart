@@ -130,10 +130,11 @@ class _FindState extends State<_Find> with AutomaticKeepAliveClientMixin {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: SegmentedButton<String>(
+            showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: 'movie', label: Text('Movies')),
-              ButtonSegment(value: 'show', label: Text('Shows')),
-              ButtonSegment(value: 'album', label: Text('Albums')),
+              ButtonSegment(value: 'movie', label: Text('Movies'), icon: Icon(Icons.movie_rounded)),
+              ButtonSegment(value: 'show', label: Text('Shows'), icon: Icon(Icons.tv_rounded)),
+              ButtonSegment(value: 'album', label: Text('Albums'), icon: Icon(Icons.album_rounded)),
             ],
             selected: {_kind},
             onSelectionChanged: (v) {
@@ -149,8 +150,9 @@ class _FindState extends State<_Find> with AutomaticKeepAliveClientMixin {
           child: _results.isEmpty
               ? EmptyState(icon: _msg == null ? Icons.search : Icons.search_off, text: _msg ?? 'Find a movie, show or album, then get it or keep it as known.')
               : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
                   itemCount: _results.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {
                     final x = _results[i];
                     final sent = _sent.contains('${x['want']}');

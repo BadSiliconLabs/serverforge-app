@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../dates.dart';
+import '../theme.dart';
 import '../titles.dart';
 import '../ui.dart';
+import '../widgets.dart';
 
 /// A title on the list: what we know, what to do with it, and (for a film in a series) the rest of the series.
 Future<void> showTitleSheet(BuildContext context, Gateway gw, Map x, {required Future<void> Function(String path, Map body, String done) act}) =>
@@ -38,6 +40,12 @@ class _TitleSheet extends StatelessWidget {
       await act(path, body, done);
     }
 
+    final title = '${x['title'] ?? x['query']}';
+    final chips = [
+      when,
+      if (x['kind'] == 'show') 'Show' else if (x['kind'] == 'album') 'Album' else 'Film',
+      if (x['collection_name'] != null) '${x['collection_name']}',
+    ].whereType<String>().toList();
     return ListView(
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
@@ -45,40 +53,85 @@ class _TitleSheet extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            poster(x['poster'] as String?, w: 96),
-            const SizedBox(width: 16),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+              ),
+              child: poster(x['poster'] as String?, w: 112, title: title),
+            ),
+            const SizedBox(width: 18),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${x['title'] ?? x['query']}', style: t.titleLarge),
-                  const SizedBox(height: 4),
-                  Text(
-                    [when, if (x['kind'] == 'show') 'Show', if (x['collection_name'] != null) '${x['collection_name']}'].whereType<String>().join(' · '),
-                    style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  Text(title, style: Forge.head(24, weight: FontWeight.w700, spacing: -0.5)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (st.isNotEmpty) StatusPill(st),
+                      for (final c in chips)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(99)),
+                          child: Text(
+                            c,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
+                          ),
+                        ),
+                    ],
                   ),
-                  if ('${x['note'] ?? ''}'.isNotEmpty) ...[const SizedBox(height: 8), Text('${x['note']}', style: t.bodySmall)],
-                  if (x['requested_by'] != null && !'${x['note'] ?? ''}'.contains('${x['requested_by']}'))
+                  if ('${x['note'] ?? ''}'.isNotEmpty) ...[const SizedBox(height: 10), Text('${x['note']}', style: t.bodySmall)],
+                  if (x['requested_by'] != null && !'${x['note'] ?? ''}'.contains('${x['requested_by']}')) ...[
+                    const SizedBox(height: 6),
                     Text('asked by ${x['requested_by']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ],
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        const SizedBox(height: 22),
+        if (['known', 'unavailable', 'not found', 'error'].contains(st)) ...[
+          GlowButton(
+            onPressed: () => run('', {'status': 'wanted'}, 'wanted'),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.download_rounded, color: Color(0xFF1A0E05)),
+                SizedBox(width: 8),
+                Text('Get it'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        Row(
           children: [
-            if (['known', 'unavailable', 'not found', 'error'].contains(st))
-              FilledButton.icon(onPressed: () => run('', {'status': 'wanted'}, 'wanted'), icon: const Icon(Icons.download), label: const Text('Get it')),
             if (['pending', 'added'].contains(st))
-              OutlinedButton.icon(
-                onPressed: () => run('', {'status': 'known'}, 'kept as known, not downloaded'),
-                icon: const Icon(Icons.bookmark_border),
-                label: const Text('Don\'t download'),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => run('', {'status': 'known'}, 'kept as known, not downloaded'),
+                  icon: const Icon(Icons.bookmark_rounded),
+                  label: const Text('Don\'t download'),
+                ),
               ),
-            TextButton.icon(onPressed: () => run('/forget', {}, 'removed'), icon: const Icon(Icons.delete_outline), label: const Text('Remove from the list')),
+            if (['pending', 'added'].contains(st)) const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: cs.error,
+                  side: BorderSide(color: cs.error.withValues(alpha: 0.4)),
+                ),
+                onPressed: () => run('/forget', {}, 'removed'),
+                icon: const Icon(Icons.delete_outline_rounded),
+                label: const Text('Remove'),
+              ),
+            ),
           ],
         ),
         if (x['kind'] == 'movie' && x['tmdb'] != null) _Series(gw: gw, tmdb: '${x['tmdb']}'),
@@ -128,18 +181,48 @@ class _SeriesState extends State<_Series> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 20),
+          const SizedBox(height: 26),
           Text('The series', style: Theme.of(context).textTheme.titleMedium),
-          for (final m in items)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: poster(m['poster'] as String?, w: 36),
-              title: Text('${m['title']}'),
-              subtitle: Text([if (m['year'] != null) '${m['year']}', if (m['status'] != null) statusLabel(m['status'])].join(' · ')),
-              trailing: m['status'] != null || _sent.contains('${m['want']}')
-                  ? const Icon(Icons.check)
-                  : FilledButton.tonal(onPressed: () => _get(m), child: const Text('Get')),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 232,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) {
+                final m = items[i];
+                final have = m['status'] != null || _sent.contains('${m['want']}');
+                return SizedBox(
+                  width: 100,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      poster(m['poster'] as String?, w: 100, title: '${m['title'] ?? ''}'),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${m['title']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      ),
+                      const SizedBox(height: 4),
+                      have
+                          ? StatusPill('${m['status'] ?? 'wanted'}')
+                          : SizedBox(
+                              height: 30,
+                              child: FilledButton.tonal(
+                                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12), visualDensity: VisualDensity.compact),
+                                onPressed: () => _get(m),
+                                child: Text(m['year'] != null ? 'Get · ${m['year']}' : 'Get', style: const TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                    ],
+                  ),
+                );
+              },
             ),
+          ),
         ],
       );
     },

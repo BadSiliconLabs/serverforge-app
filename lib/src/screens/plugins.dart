@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import '../ui.dart';
+import '../widgets.dart';
 
 /// The services on the server that have plugins (Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent).
 class PluginsScreen extends StatelessWidget {
@@ -11,11 +13,18 @@ class PluginsScreen extends StatelessWidget {
   const PluginsScreen({super.key, required this.gw});
 
   static const _icons = {
-    'jellyfin': Icons.live_tv,
-    'navidrome': Icons.library_music,
-    'nextcloud': Icons.cloud_outlined,
-    'crowdsec': Icons.shield_outlined,
-    'qbittorrent': Icons.travel_explore,
+    'jellyfin': Icons.live_tv_rounded,
+    'navidrome': Icons.library_music_rounded,
+    'nextcloud': Icons.cloud_rounded,
+    'crowdsec': Icons.shield_rounded,
+    'qbittorrent': Icons.travel_explore_rounded,
+  };
+  static const _colors = {
+    'jellyfin': Color(0xFF8E5CF6),
+    'navidrome': Color(0xFF3B82F6),
+    'nextcloud': Color(0xFF0EA5E9),
+    'crowdsec': Color(0xFFF97316),
+    'qbittorrent': Color(0xFF2563EB),
   };
 
   @override
@@ -27,21 +36,29 @@ class PluginsScreen extends StatelessWidget {
         final here = list.cast<Map>().where((s) => s['available'] == true).toList();
         if (here.isEmpty) return const EmptyState(icon: Icons.extension_off_outlined, text: 'None of the services with plugins runs on this server.');
         return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           children: [
-            for (final s in here)
-              ListTile(
-                leading: Icon(_icons[s['service']] ?? Icons.extension_outlined),
-                title: Text('${s['label']}'),
-                subtitle: Text(_what(s['service'] as String)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ServicePluginsScreen(gw: gw, service: s),
-                  ),
-                ),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final s in here)
+                    NavTile(
+                      icon: _icons[s['service']] ?? Icons.extension_rounded,
+                      color: _colors[s['service']] ?? Forge.ember,
+                      title: '${s['label']}',
+                      subtitle: _what(s['service'] as String),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ServicePluginsScreen(gw: gw, service: s),
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: EdgeInsets.fromLTRB(4, 16, 4, 24),
               child: Text(
                 'Plugins are code from outside that runs on your server with the service\'s access: add only what you trust. '
                 'What you install or set here is kept: every serverforge run installs it again.',
