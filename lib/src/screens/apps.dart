@@ -157,7 +157,8 @@ class _WebAppScreenState extends State<WebAppScreen> {
         _signIn = await _navidromeSignIn();
         _plainPage = '/rest/ping.view';
       }
-      if ('${widget.service['name']}'.toLowerCase() == 'jellyseerr') await _seerrSignIn(url);
+      if (app == 'jellyseerr') await _cookieSignIn('seerr', url);
+      if (app == 'audiobookshelf') await _cookieSignIn('audiobookshelf', url);
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(
@@ -224,12 +225,15 @@ class _WebAppScreenState extends State<WebAppScreen> {
     }
   }
 
-  /// Jellyseerr signs in with the same Jellyfin account: the gateway hands over its session cookie.
-  Future<void> _seerrSignIn(Uri url) async {
+  /// Apps that keep their sign-in in cookies (Jellyseerr, Audiobookshelf): the gateway signs in for this
+  /// user and hands over the cookies, set for the app's address before the page loads.
+  Future<void> _cookieSignIn(String session, Uri url) async {
     try {
-      final r = await widget.gw.post('/api/v1/sessions/seerr') as Map;
-      final ck = r['cookie'] as Map;
-      await android.CookieManager.instance.setCookie('https://${url.host}', '${ck['name']}=${ck['value']}; Path=/; Secure; HttpOnly; SameSite=Lax');
+      final r = await widget.gw.post('/api/v1/sessions/$session') as Map;
+      final cookies = [if (r['cookie'] is Map) r['cookie'] as Map, ...((r['cookies'] as List?) ?? const []).cast<Map>()];
+      for (final ck in cookies) {
+        await android.CookieManager.instance.setCookie('https://${url.host}', '${ck['name']}=${ck['value']}; Path=/; Secure; HttpOnly; SameSite=Lax');
+      }
     } on ApiError {
       // its own sign-in page shows
     }
