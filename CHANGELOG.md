@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Overview: tap a container for its last log lines (newest at the bottom, times shortened) and a restart
+  (admins; needs serverforge's gateway after 1.9.0).
+
 ## 0.5.0
 
 - My list: tap a title for its details, what to do with it, and the rest of its film series (get the missing ones).

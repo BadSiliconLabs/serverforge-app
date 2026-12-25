@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import 'container_screen.dart';
 
 String bytes(num? b) {
   if (b == null) return '–';
@@ -92,6 +93,11 @@ class OverviewTab extends StatelessWidget {
               for (final c in down)
                 ListTile(
                   dense: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ContainerScreen(gw: gw, container: c),
+                    ),
+                  ),
                   leading: Icon(Icons.warning_amber, color: cs.error),
                   title: Text('${c['name']}'),
                   subtitle: Text('${c['status']}'),
@@ -125,6 +131,11 @@ class OverviewTab extends StatelessWidget {
                 for (final c in containers)
                   ListTile(
                     dense: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ContainerScreen(gw: gw, container: c),
+                      ),
+                    ),
                     leading: Icon(Icons.circle, size: 10, color: broken(c) ? cs.error : cs.primary),
                     title: Text('${c['name']}'),
                     subtitle: Text([c['version'] ?? c['image'], c['status'], if (c['update_ready'] == true) 'update ready'].whereType<Object>().join(' · ')),
