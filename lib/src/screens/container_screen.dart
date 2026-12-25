@@ -26,6 +26,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
   bool _busy = false;
   String? _status; // after a restart here (the overview's status is older)
   bool _updated = false;
+  bool _updating = false;
 
   String get name => '${widget.container['name']}';
 
@@ -81,9 +82,28 @@ class _ContainerScreenState extends State<ContainerScreen> {
     )) {
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _updating = true;
+    });
+    final path = '/api/v1/containers/${Uri.encodeComponent(name)}/update';
     try {
-      final r = await widget.gw.post('/api/v1/containers/${Uri.encodeComponent(name)}/update') as Map;
+      await widget.gw.post(path); // starts it; the server answers at once and works in the background
+      Map r;
+      var misses = 0;
+      while (true) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (!mounted) return;
+        try {
+          r = await widget.gw.get(path) as Map;
+          misses = 0;
+        } on ApiError catch (e) {
+          if (e.code != 0 || ++misses > 10) rethrow; // a moment without the server (e.g. Wi-Fi): keep asking
+          continue;
+        }
+        if (r['running'] != true) break;
+      }
+      if (r['code'] != 200) throw ApiError((r['code'] as num?)?.toInt() ?? 500, '${r['error'] ?? 'the update failed'}', r);
       if (mounted) toast(context, '$name now runs the new ${r['image'] ?? 'image'}');
       setState(() {
         _updated = true;
@@ -121,8 +141,13 @@ class _ContainerScreenState extends State<ContainerScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
-      await _load();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _updating = false;
+        });
+        await _load();
+      }
     }
   }
 
@@ -187,8 +212,10 @@ class _ContainerScreenState extends State<ContainerScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: FilledButton.icon(
                 onPressed: _busy ? null : _update,
-                icon: const Icon(Icons.system_update_alt_rounded),
-                label: const Text('Update to the newer image'),
+                icon: _updating
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.system_update_alt_rounded),
+                label: Text(_updating ? 'Updating: waiting for it to come up healthy…' : 'Update to the newer image'),
               ),
             ),
           Expanded(
