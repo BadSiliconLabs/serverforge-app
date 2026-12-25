@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- My list: "Upcoming", the titles on your list that are not out yet, soonest first, with their dates
+  ("out 15 Dec 2027"; "out in 5 days"). "Not found yet" (was "Not out yet") for titles nothing turned up for.
 - Share a title from any app (IMDb, a browser, a message: "Share > Get with serverforge"): it is looked up
   (the title from the shared text or a TMDB link, the year named first) and got, or kept as known, with one
   tap. It waits until you are signed in.

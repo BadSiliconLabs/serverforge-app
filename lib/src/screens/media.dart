@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../dates.dart';
 import '../ui.dart';
 
 const _statusText = {
@@ -9,7 +10,8 @@ const _statusText = {
   'added': 'Wanted',
   'wanted': 'Wanted',
   'known': 'Known',
-  'unavailable': 'Not out yet',
+  'unavailable': 'Not found yet',
+  'upcoming': 'Upcoming',
   'not found': 'Not found',
   'error': 'Problem',
 };
@@ -68,7 +70,11 @@ Widget _listLine(BuildContext context, Map x) {
   };
   final note = x['note'] as String?;
   final by = x['requested_by'] as String?;
-  final rest = [if (x['year'] != null) '${x['year']}', if (note != null && note.isNotEmpty) note else if (by != null) 'asked by $by'].join(' · ');
+  final d = releaseDate(x);
+  final rest = [
+    if (d != null && isUpcoming(x)) outOn(d) else if (x['year'] != null) '${x['year']}',
+    if (note != null && note.isNotEmpty) note else if (by != null) 'asked by $by',
+  ].join(' · ');
   return Text.rich(
     TextSpan(
       children: [
@@ -277,7 +283,7 @@ class _MyListState extends State<_MyList> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
         child: Row(
           children: [
-            for (final f in [null, 'added', 'pending', 'have', 'known', 'unavailable'])
+            for (final f in [null, 'upcoming', 'added', 'pending', 'have', 'known', 'unavailable'])
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: FilterChip(
@@ -295,11 +301,16 @@ class _MyListState extends State<_MyList> {
       Expanded(
         child: Loader<List>(
           key: _k,
-          load: () async => (await widget.gw.get('/api/v1/media/titles${_filter == null ? '' : '?status=${Uri.encodeQueryComponent(_filter!)}'}')) as List,
+          load: () async {
+            if (_filter == 'upcoming') return upcoming(((await widget.gw.get('/api/v1/media/titles')) as List).cast<Map>());
+            return (await widget.gw.get('/api/v1/media/titles${_filter == null ? '' : '?status=${Uri.encodeQueryComponent(_filter!)}'}')) as List;
+          },
           builder: (context, items, reload) => items.isEmpty
               ? EmptyState(
                   icon: Icons.playlist_add,
-                  text: _filter == null
+                  text: _filter == 'upcoming'
+                      ? 'Nothing on your list is waiting for its release.'
+                      : _filter == null
                       ? 'Nothing on your list yet. Find a title and get it.'
                       : 'Nothing ${(_statusText[_filter] ?? _filter!).toLowerCase()} right now.',
                 )
