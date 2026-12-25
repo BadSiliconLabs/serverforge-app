@@ -52,12 +52,26 @@ More devices later: `sudo sf-gateway device add maria phone`. The API is describ
 - **Account**: your devices, the activity log (admins), sign out
 - Several servers, each with its own keyfile
 
+## Installing
+
+Download the APK for your phone from [Releases](https://github.com/BadSiliconLabs/serverforge-app/releases)
+(`arm64-v8a` for almost every phone made since 2017). Releases are signed with the project's key; its
+certificate's SHA-256 is
+
+    2a:68:e6:5c:03:64:32:2d:d6:8d:c6:56:de:49:44:d5:f0:5e:63:52:a3:75:83:12:b5:51:64:c7:10:97:1f:9e
+
+(`apksigner verify --print-certs serverforge-*.apk` shows it). Updates install over the old version only when
+they carry this signature.
+
 ## Building
 
 ```bash
 flutter test                  # unit tests (signatures match the server's, pinning, keyfile parsing)
-flutter build apk --release
+flutter build apk --release --split-per-abi
 ```
+
+Without `android/key.properties` (never committed: `storeFile`, `passwordFile`, `keyAlias`) the build is
+signed with a debug key. `--dart-define=SF_WEBVIEW_DEBUG=true` lets Chrome on a computer inspect the web views.
 
 `test/live_test.dart` runs against a real server: `SF_LIVE_KEYFILE=... SF_LIVE_PASSWORD_FILE=... flutter test test/live_test.dart`.
 

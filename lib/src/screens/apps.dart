@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart' show AndroidWebViewController;
 // Android's own CookieManager: the plugin's cookie API percent-encodes values and cannot set a Domain,
 // and Authelia's session values contain characters such as \$ and #. (Pinned version in pubspec.yaml.)
 // ignore: implementation_imports
@@ -119,6 +122,8 @@ class _WebAppScreenState extends State<WebAppScreen> {
   int _progress = 0;
   final Map<String, List<int>?> _leaf = {};
   final Set<String> _hosts = {}; // the hosts this view may show: the app's, and Authelia's
+  String? _signIn; // script that signs the web client in, run once on its first page
+  bool _ready = true; // false while the sign-in detour runs (a spinner covers it)
 
   @override
   void initState() {
@@ -145,17 +150,58 @@ class _WebAppScreenState extends State<WebAppScreen> {
           if (e.code != 404) rethrow; // no single sign-on account: the app's own login shows
         }
       }
+      if ('${widget.service['name']}'.toLowerCase() == 'jellyfin') _signIn = await _jellyfinSignIn();
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(
-          NavigationDelegate(onProgress: (p) => mounted ? setState(() => _progress = p) : null, onSslAuthError: _sslError, onNavigationRequest: _navigation),
+          NavigationDelegate(
+            onProgress: (p) => mounted ? setState(() => _progress = p) : null,
+            onSslAuthError: _sslError,
+            onNavigationRequest: _navigation,
+            onPageFinished: _pageFinished,
+          ),
         );
       _c = c;
-      await c.loadRequest(url);
+      // the web client must not be running while its sign-in is written (it would write its own state
+      // back): go to a plain JSON page of the same host first, sign in there, then open the app
+      final first = _signIn == null ? url : url.replace(path: '/System/Info/Public', query: null, fragment: null);
+      _ready = _signIn == null;
+      // flutter build ... --dart-define=SF_WEBVIEW_DEBUG=true: inspect the web views from Chrome on a computer
+      if (const bool.fromEnvironment('SF_WEBVIEW_DEBUG')) await AndroidWebViewController.enableDebugging(true);
+      await c.loadRequest(first);
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
     }
+  }
+
+  /// Jellyfin's web client keeps its sign-in in localStorage, per server: the gateway's token goes there.
+  /// Null when there is none to have (a family account, or no Jellyfin account on the server).
+  Future<String?> _jellyfinSignIn() async {
+    try {
+      final r = await widget.gw.post('/api/v1/sessions/jellyfin') as Map;
+      final server = {
+        'Id': r['server_id'],
+        'Name': r['server_name'],
+        'UserId': r['user_id'],
+        'AccessToken': r['token'],
+        'LastConnectionMode': 2,
+        'manualAddressOnly': true,
+      };
+      return '(function(){var s=${jsonEncode(server)};s.ManualAddress=location.origin;s.DateLastAccessed=Date.now();'
+          'localStorage.setItem("jellyfin_credentials",JSON.stringify({Servers:[s]}));})();';
+    } on ApiError {
+      return null; // its own login page shows
+    }
+  }
+
+  Future<void> _pageFinished(String page) async {
+    final js = _signIn, c = _c;
+    if (js == null || c == null || Uri.tryParse(page)?.host != Uri.parse('${widget.service['url']}').host) return;
+    _signIn = null;
+    await c.runJavaScript(js);
+    await c.loadRequest(Uri.parse('${widget.service['url']}'));
+    if (mounted) setState(() => _ready = true);
   }
 
   /// Apps behind the proxy sometimes redirect to http:// (their own idea of the address): the server's
@@ -229,7 +275,16 @@ class _WebAppScreenState extends State<WebAppScreen> {
               )
             : c == null
             ? const Center(child: CircularProgressIndicator())
-            : WebViewWidget(controller: c),
+            : Stack(
+                children: [
+                  WebViewWidget(controller: c),
+                  if (!_ready)
+                    ColoredBox(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                ],
+              ),
       ),
     );
   }
