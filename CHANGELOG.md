@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- My list: tap a title for its details, what to do with it, and the rest of its film series (get the missing ones).
 - Account > Change password (your other devices are signed out).
 - Audiobookshelf opens signed in too.
 - Navidrome (Music) opens signed in: the server's account for admins, their own for family accounts.

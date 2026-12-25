@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../dates.dart';
 import 'import_list.dart';
+import 'title_sheet.dart';
 import '../ui.dart';
 
 const _statusText = {
@@ -340,6 +341,7 @@ class _MyListState extends State<_MyList> {
                       leading: poster(x['poster'] as String?, w: 40),
                       title: Text('${x['title'] ?? x['query']}', maxLines: 2, overflow: TextOverflow.ellipsis),
                       subtitle: _listLine(context, x),
+                      onTap: () => showTitleSheet(context, widget.gw, x, act: (path, body, done) => _act(x, path, body, done)),
                       trailing: PopupMenuButton<String>(
                         onSelected: (v) => switch (v) {
                           'get' => _act(x, '', {'status': 'wanted'}, 'wanted'),
