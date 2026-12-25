@@ -22,7 +22,7 @@ fingerprint, so the app trusts exactly that authority and nothing else, also ins
 
 ## On the server
 
-Add the `gateway` module (serverforge 1.10+):
+Add the `gateway` module (serverforge 1.10+; People, History, updates and themes need 1.11):
 
 ```bash
 # config.env
@@ -44,13 +44,28 @@ More devices later: `sudo sf-gateway device add maria phone`. The API is describ
 
 ## What is in it
 
-- **Overview** (admins): health, CPU, memory, disk, containers, pending manual steps
+- **Overview** (admins): a status card, ring gauges for CPU, memory and disk, the apps (containers) with their
+  logs, a restart, and **Update** when the weekly check has downloaded a newer image: the server recreates the
+  app on it and puts the old one back by itself if the new one does not come up healthy (serverforge 1.11+)
+- **History** (admins): CPU, memory, disk and network over 6 hours, a day, a week or a month
 - **Media**: search and get titles, "know" titles without downloading, your list, whole franchises
-- **Apps**: the server's web apps; behind Authelia they open signed in
-- **Server** (admins): every setting; changes become a plan (a dry run on the server), shown in full,
-  and run only when you press Apply on that plan
-- **Account**: your devices, the activity log (admins), sign out
+- **Apps**: the server's web apps (behind Authelia they open signed in), and the **add-ons'** panels
+  (Minecraft, Home Assistant ...)
+- **Server** (admins): every setting; changes become a plan (a dry run on the server), shown in full, and run
+  only when you press Apply on that plan. **Plugins** for Jellyfin, Navidrome, Nextcloud, CrowdSec and
+  qBittorrent, and the **Jellyfin theme** (Forge, this app's look; pinned community themes, with where they come
+  from and what they load from outside; or Jellyfin's own). An **SSH terminal**. The **files** of the NAS.
+- **Account**: **People** (admins: add family or admins, a keyfile shown as a QR code to scan on their phone, a new
+  password, revoke a device, remove someone), your devices, alerts (notifications and a home-screen widget), the
+  activity log (admins), sign out
 - Several servers, each with its own keyfile
+
+## The look
+
+The app, the server's dashboard and Jellyfin's Forge theme share one design: `lib/src/tokens.dart` is
+generated from serverforge's [`design/tokens.json`](https://github.com/BadSiliconLabs/serverforge/blob/main/design/tokens.json)
+(`tools/tokens.py --dart lib/src/tokens.dart` in serverforge); `lib/src/theme.dart` builds the Material theme
+from it. Do not edit `tokens.dart` by hand.
 
 ## Installing
 
