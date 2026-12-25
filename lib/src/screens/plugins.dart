@@ -6,6 +6,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'themes.dart';
 
 /// The services on the server that have plugins (Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent).
 class PluginsScreen extends StatelessWidget {
@@ -57,6 +58,19 @@ class PluginsScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (here.any((s) => s['service'] == 'jellyfin')) ...[
+              const SizedBox(height: 12),
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: NavTile(
+                  icon: Icons.palette_rounded,
+                  color: Forge.ember,
+                  title: 'Jellyfin theme',
+                  subtitle: 'Forge (this app\'s look), a community theme, or Jellyfin\'s own',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => JellyfinThemesScreen(gw: gw))),
+                ),
+              ),
+            ],
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 16, 4, 24),
               child: Text(
