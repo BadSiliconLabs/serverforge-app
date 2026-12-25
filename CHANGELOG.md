@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - My list: tap a title for its details, what to do with it, and the rest of its film series (get the missing ones).
 - Account > Change password (your other devices are signed out).
