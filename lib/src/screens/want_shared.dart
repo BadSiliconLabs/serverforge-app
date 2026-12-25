@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../share.dart';
+import '../titles.dart';
 import '../ui.dart';
-import 'media.dart' show poster;
 
 /// A title shared from another app: looked up, and got (or kept as known) with one tap.
 class WantSharedScreen extends StatefulWidget {
@@ -57,19 +57,7 @@ class _WantSharedScreenState extends State<WantSharedScreen> {
 
   Future<void> _get(Map x, {bool know = false}) async {
     final title = '${x['title']}${x['year'] != null ? ' (${x['year']})' : ''}';
-    if (!know &&
-        await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text('Get $title?'),
-                content: const Text('It goes on the wanted list and is downloaded to the server.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Get it')),
-                ],
-              ),
-            ) !=
-            true) {
+    if (!know && !await confirmGet(context, x)) {
       return;
     }
     try {
@@ -124,28 +112,7 @@ class _WantSharedScreenState extends State<WantSharedScreen> {
             ),
           ),
           if (_msg != null) Padding(padding: const EdgeInsets.all(16), child: Text(_msg!)),
-          for (final x in _results.take(12))
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              leading: poster(x['poster'] as String?, w: 44),
-              title: Text('${x['title']}'),
-              subtitle: Text(
-                [
-                  if (x['year'] != null) '${x['year']}',
-                  if (x['artist'] != null) '${x['artist']}',
-                  if (x['status'] != null) x['status'] == 'have' ? 'in the library' : '${x['status']}',
-                ].join(' · '),
-              ),
-              trailing: x['status'] != null || _done.contains('${x['want']}')
-                  ? const Icon(Icons.check)
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(tooltip: 'Know it, don\'t download', icon: const Icon(Icons.bookmark_border), onPressed: () => _get(x, know: true)),
-                        FilledButton.tonal(onPressed: () => _get(x), child: const Text('Get')),
-                      ],
-                    ),
-            ),
+          for (final x in _results.take(12)) LookupTile(x: x, done: _done.contains('${x['want']}'), onGet: () => _get(x), onKnow: () => _get(x, know: true)),
         ],
       ),
     );

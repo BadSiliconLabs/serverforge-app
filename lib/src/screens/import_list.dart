@@ -42,18 +42,12 @@ class _ImportListScreenState extends State<ImportListScreen> {
   Future<void> _import() async {
     if (_text.text.trim().isEmpty) return;
     if (_status == 'wanted' &&
-        await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Get everything on this list?'),
-                content: Text('About ${plural(_lines, 'line')}: each title goes on the wanted list and is downloaded to the server.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Get them')),
-                ],
-              ),
-            ) !=
-            true) {
+        !await confirm(
+          context,
+          'Get everything on this list?',
+          'About ${plural(_lines, 'line')}: each title goes on the wanted list and is downloaded to the server.',
+          'Get them',
+        )) {
       return;
     }
     setState(() => _busy = true);

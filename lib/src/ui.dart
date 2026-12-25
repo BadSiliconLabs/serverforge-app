@@ -144,3 +144,18 @@ class Section extends StatelessWidget {
     ),
   );
 }
+
+/// "Do this?" with Cancel and the action; true only on the action.
+Future<bool> confirm(BuildContext context, String title, String text, String action) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(child: Text(text)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+        ],
+      ),
+    ) ==
+    true;

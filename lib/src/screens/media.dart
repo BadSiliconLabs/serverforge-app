@@ -2,21 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../dates.dart';
+import '../titles.dart';
+import '../ui.dart';
 import 'import_list.dart';
 import 'title_sheet.dart';
-import '../ui.dart';
-
-const _statusText = {
-  'have': 'In the library',
-  'pending': 'Downloading',
-  'added': 'Wanted',
-  'wanted': 'Wanted',
-  'known': 'Known',
-  'unavailable': 'Not found yet',
-  'upcoming': 'Upcoming',
-  'not found': 'Not found',
-  'error': 'Problem',
-};
 
 /// The family's catalog: find a title and get it, see the list, pick from a franchise.
 class MediaTab extends StatefulWidget {
@@ -81,7 +70,7 @@ Widget _listLine(BuildContext context, Map x) {
     TextSpan(
       children: [
         TextSpan(
-          text: _statusText[st] ?? st,
+          text: statusText[st] ?? st,
           style: TextStyle(color: color, fontWeight: FontWeight.w600),
         ),
         if (rest.isNotEmpty) TextSpan(text: ' · $rest'),
@@ -91,21 +80,6 @@ Widget _listLine(BuildContext context, Map x) {
     overflow: TextOverflow.ellipsis,
   );
 }
-
-Widget poster(String? url, {double w = 56}) => ClipRRect(
-  borderRadius: BorderRadius.circular(6),
-  child: SizedBox(
-    width: w,
-    height: w * 1.5,
-    child: url == null
-        ? const ColoredBox(color: Color(0x22888888), child: Icon(Icons.movie_outlined))
-        : Image.network(
-            url,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const ColoredBox(color: Color(0x22888888), child: Icon(Icons.movie_outlined)),
-          ),
-  ),
-);
 
 class _Find extends StatefulWidget {
   final Gateway gw;
@@ -150,20 +124,7 @@ class _FindState extends State<_Find> with AutomaticKeepAliveClientMixin {
 
   Future<void> _add(Map x, {bool know = false}) async {
     final title = '${x['title']}${x['year'] != null ? ' (${x['year']})' : ''}';
-    final ok =
-        know ||
-        await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text('Get $title?'),
-                content: const Text('It goes on the wanted list and is downloaded to the server.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Get it')),
-                ],
-              ),
-            ) ==
-            true;
+    final ok = know || await confirmGet(context, x);
     if (!ok) return;
     try {
       final r = await widget.gw.post('/api/v1/media/titles', {'query': x['want'], 'kind': _kind, if (know) 'status': 'known'});
@@ -222,24 +183,12 @@ class _FindState extends State<_Find> with AutomaticKeepAliveClientMixin {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final x = _results[i];
-                    final st = x['status'] as String?;
                     final sent = _sent.contains('${x['want']}');
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      leading: poster(x['poster'] as String?, w: 44),
-                      title: Text('${x['title']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                        [if (x['year'] != null) '${x['year']}', if (x['artist'] != null) '${x['artist']}', if (st != null) _statusText[st] ?? st].join(' · '),
-                      ),
-                      trailing: st != null || sent
-                          ? const Icon(Icons.check)
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(tooltip: 'Know it, don\'t download', icon: const Icon(Icons.bookmark_border), onPressed: () => _add(x, know: true)),
-                                FilledButton.tonal(onPressed: () => _add(x), child: const Text('Get')),
-                              ],
-                            ),
+                    return LookupTile(
+                      x: x,
+                      done: sent,
+                      onGet: () => _add(x),
+                      onKnow: () => _add(x, know: true),
                       onTap: x['overview'] == null
                           ? null
                           : () => showModalBottomSheet<void>(
@@ -292,7 +241,7 @@ class _MyListState extends State<_MyList> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: FilterChip(
-                        label: Text(f == null ? 'All' : _statusText[f]!),
+                        label: Text(f == null ? 'All' : statusText[f]!),
                         selected: _filter == f,
                         onSelected: (_) => setState(() {
                           _filter = f;
@@ -328,7 +277,7 @@ class _MyListState extends State<_MyList> {
                       ? 'Nothing on your list is waiting for its release.'
                       : _filter == null
                       ? 'Nothing on your list yet. Find a title and get it.'
-                      : 'Nothing ${(_statusText[_filter] ?? _filter!).toLowerCase()} right now.',
+                      : 'Nothing ${(statusText[_filter] ?? _filter!).toLowerCase()} right now.',
                 )
               : ListView.separated(
                   itemCount: items.length,
@@ -404,20 +353,11 @@ class _FranchiseState extends State<_Franchise> with AutomaticKeepAliveClientMix
   Future<void> _get() async {
     final items = ((_d?['items'] as List?) ?? []).cast<Map>();
     final pick = [for (final i in _pick) items[i]];
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Get ${pick.length} title${pick.length == 1 ? '' : 's'}?'),
-        content: SingleChildScrollView(
-          child: Text(
-            '${pick.map((x) => '• ${x['title']}${x['year'] != null ? ' (${x['year']})' : ''}').join('\n')}\n\nThey go on the wanted list and are downloaded to the server.',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Get them')),
-        ],
-      ),
+    final ok = await confirm(
+      context,
+      'Get ${plural(pick.length, 'title')}?',
+      '${pick.map((x) => '• ${titleYear(x)}').join('\n')}\n\nThey go on the wanted list and are downloaded to the server.',
+      'Get them',
     );
     if (ok != true) return;
     try {
@@ -497,7 +437,7 @@ class _FranchiseState extends State<_Franchise> with AutomaticKeepAliveClientMix
                       onChanged: st != null ? null : (v) => setState(() => v == true ? _pick.add(i) : _pick.remove(i)),
                       secondary: poster(x['poster'] as String?, w: 36),
                       title: Text('${x['title']}'),
-                      subtitle: Text([if (x['year'] != null) '${x['year']}', if (st != null) _statusText[st] ?? st].join(' · ')),
+                      subtitle: Text([if (x['year'] != null) '${x['year']}', if (st != null) statusText[st] ?? st].join(' · ')),
                     );
                   },
                 ),

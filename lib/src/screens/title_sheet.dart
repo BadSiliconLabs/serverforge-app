@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../dates.dart';
+import '../titles.dart';
 import '../ui.dart';
-import 'media.dart' show poster;
 
 /// A title on the list: what we know, what to do with it, and (for a film in a series) the rest of the series.
 Future<void> showTitleSheet(BuildContext context, Gateway gw, Map x, {required Future<void> Function(String path, Map body, String done) act}) =>
@@ -102,17 +102,7 @@ class _SeriesState extends State<_Series> {
 
   Future<void> _get(Map m) async {
     final title = '${m['title']}${m['year'] != null ? ' (${m['year']})' : ''}';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Get $title?'),
-        content: const Text('It goes on the wanted list and is downloaded to the server.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Get it')),
-        ],
-      ),
-    );
+    final ok = await confirmGet(context, m);
     if (ok != true) return;
     try {
       await widget.gw.post('/api/v1/media/titles', {'query': m['want'], 'kind': 'movie'});
@@ -145,9 +135,7 @@ class _SeriesState extends State<_Series> {
               contentPadding: EdgeInsets.zero,
               leading: poster(m['poster'] as String?, w: 36),
               title: Text('${m['title']}'),
-              subtitle: Text(
-                [if (m['year'] != null) '${m['year']}', if (m['status'] != null) m['status'] == 'have' ? 'in the library' : '${m['status']}'].join(' · '),
-              ),
+              subtitle: Text([if (m['year'] != null) '${m['year']}', if (m['status'] != null) statusLabel(m['status'])].join(' · ')),
               trailing: m['status'] != null || _sent.contains('${m['want']}')
                   ? const Icon(Icons.check)
                   : FilledButton.tonal(onPressed: () => _get(m), child: const Text('Get')),

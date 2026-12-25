@@ -99,23 +99,10 @@ class _ServicePluginsScreenState extends State<ServicePluginsScreen> {
     }
   }
 
-  Future<bool> _confirm(String title, String text, String action) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
-          ],
-        ),
-      ) ==
-      true;
-
   Future<void> _installFromCatalog(Map p) async {
     final name = '${p['name']}';
-    if (!await _confirm(
+    if (!await confirm(
+      context,
       'Install $name?',
       '${p['description'] ?? ''}\n\nIt runs on your server inside $label, and stays installed on every serverforge run.'.trim(),
       'Install',
@@ -154,7 +141,7 @@ class _ServicePluginsScreenState extends State<ServicePluginsScreen> {
     );
     if (src == null || src.isEmpty || !mounted) return;
     if (!byUrl) {
-      if (!await _confirm('Install $src?', 'It runs on your server inside $label, and stays installed on every serverforge run.', 'Install')) return;
+      if (!await confirm(context, 'Install $src?', 'It runs on your server inside $label, and stays installed on every serverforge run.', 'Install')) return;
       await _do('installed', src, () => widget.gw.post('$base/install', {'id': src}), done: '$src installed');
       return;
     }
@@ -173,7 +160,7 @@ class _ServicePluginsScreenState extends State<ServicePluginsScreen> {
       if (info['sha256'] != null) 'SHA-256: ${info['sha256']}',
       if (info['note'] != null) '${info['note']}',
     ];
-    if (!await _confirm('Install ${info['name'] ?? 'this plugin'}?', '${rows.join('\n')}\n\nFrom $src', 'Install')) return;
+    if (!await confirm(context, 'Install ${info['name'] ?? 'this plugin'}?', '${rows.join('\n')}\n\nFrom $src', 'Install')) return;
     await _do(
       'installed',
       src,
@@ -183,7 +170,7 @@ class _ServicePluginsScreenState extends State<ServicePluginsScreen> {
   }
 
   Future<void> _restart() async {
-    if (!await _confirm('Restart $label?', 'It is unavailable for a moment (playback stops).', 'Restart')) return;
+    if (!await confirm(context, 'Restart $label?', 'It is unavailable for a moment (playback stops).', 'Restart')) return;
     await _do('restarted', '_restart', () => widget.gw.post('$base/restart'), done: '$label restarted');
   }
 
@@ -233,7 +220,7 @@ class _ServicePluginsScreenState extends State<ServicePluginsScreen> {
                 title: const Text('Remove'),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  if (await _confirm('Remove ${p['name']}?', 'It is removed from $label, and serverforge stops installing it.', 'Remove')) {
+                  if (await confirm(context, 'Remove ${p['name']}?', 'It is removed from $label, and serverforge stops installing it.', 'Remove')) {
                     await _do('removed', id, () => widget.gw.post('$base/remove', {'id': id}), done: '${p['name']} removed');
                   }
                 },

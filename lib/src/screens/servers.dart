@@ -123,19 +123,12 @@ class _ServersScreenState extends State<ServersScreen> {
   );
 
   Future<void> _confirmRemove(SavedServer s) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Remove ${s.kf.serverName}?'),
-        content: const Text(
-          'Its keyfile is deleted from this phone. To use it again you need a new keyfile '
+    final ok = await confirm(
+      context,
+      'Remove ${s.kf.serverName}?',
+      'Its keyfile is deleted from this phone. To use it again you need a new keyfile '
           'from the server (sf-gateway device add). Also revoke this one there: sf-gateway device revoke.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
-        ],
-      ),
+      'Remove',
     );
     if (ok == true && mounted) await AppScope.of(context).remove(s);
   }

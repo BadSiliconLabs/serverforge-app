@@ -214,20 +214,13 @@ class _PlanScreenState extends State<PlanScreen> {
 
   Future<void> _apply() async {
     final risky = _riskyHere;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Apply this plan?'),
-        content: Text(
-          risky.isEmpty
-              ? 'serverforge makes these changes on the server now.'
-              : 'serverforge makes these changes on the server now, including:\n\n${risky.map((m) => '• ${_risky[m]}').join('\n')}',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Apply')),
-        ],
-      ),
+    final ok = await confirm(
+      context,
+      'Apply this plan?',
+      risky.isEmpty
+          ? 'serverforge makes these changes on the server now.'
+          : 'serverforge makes these changes on the server now, including:\n\n${risky.map((m) => '• ${_risky[m]}').join('\n')}',
+      'Apply',
     );
     if (ok != true) return;
     try {
