@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../dates.dart';
+import 'import_list.dart';
 import '../ui.dart';
 
 const _statusText = {
@@ -278,25 +279,39 @@ class _MyListState extends State<_MyList> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        child: Row(
-          children: [
-            for (final f in [null, 'upcoming', 'added', 'pending', 'have', 'known', 'unavailable'])
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FilterChip(
-                  label: Text(f == null ? 'All' : _statusText[f]!),
-                  selected: _filter == f,
-                  onSelected: (_) => setState(() {
-                    _filter = f;
-                    _k = UniqueKey();
-                  }),
-                ),
+      Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Row(
+                children: [
+                  for (final f in [null, 'upcoming', 'added', 'pending', 'have', 'known', 'unavailable'])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FilterChip(
+                        label: Text(f == null ? 'All' : _statusText[f]!),
+                        selected: _filter == f,
+                        onSelected: (_) => setState(() {
+                          _filter = f;
+                          _k = UniqueKey();
+                        }),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Import a list',
+            icon: const Icon(Icons.playlist_add),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ImportListScreen(gw: widget.gw)));
+              setState(() => _k = UniqueKey());
+            },
+          ),
+        ],
       ),
       Expanded(
         child: Loader<List>(

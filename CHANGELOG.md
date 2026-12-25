@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import a list (My list > the list icon): an IMDb or Letterboxd export, a Trakt export, or pasted titles,
+  as wanted or just recorded; shows what was added and what was not (with the candidates).
 - My list: "Upcoming", the titles on your list that are not out yet, soonest first, with their dates
   ("out 15 Dec 2027"; "out in 5 days"). "Not found yet" (was "Not out yet") for titles nothing turned up for.
 - Share a title from any app (IMDb, a browser, a message: "Share > Get with serverforge"): it is looked up
