@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'files.dart';
 import 'plugins.dart';
 import 'terminal_screen.dart';
 
@@ -135,6 +136,13 @@ class _ServerTabState extends State<ServerTab> {
                       title: 'Terminal',
                       subtitle: 'SSH into the server, from anywhere the app works',
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(gw: widget.gw))),
+                    ),
+                    NavTile(
+                      icon: Icons.folder_shared_rounded,
+                      color: const Color(0xFF0EA5E9),
+                      title: 'Files',
+                      subtitle: 'The NAS shares: browse them, save a file on this phone',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilesScreen(gw: widget.gw))),
                     ),
                     NavTile(
                       icon: Icons.extension_rounded,

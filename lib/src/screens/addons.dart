@@ -1,12 +1,9 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:file_picker/file_picker.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../download.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
@@ -308,30 +305,9 @@ class _AddonScreenState extends State<AddonScreen> {
   /// Saves a file a list offers on the phone (the system's save dialog), streamed from the gateway.
   Future<void> download(String act, String item) async {
     try {
-      await widget.gw.get('/api/v1/addons/${widget.name}'); // a fresh token
-      final gw = widget.gw;
-      final uri = Uri.parse('${gw.kf.serverUrl}/api/v1/addons/${widget.name}/download/$act').replace(queryParameters: {'item': item});
-      final req = await gw.client.getUrl(uri);
-      req.headers.set('Authorization', 'Bearer ${gw.access}');
-      final res = await req.close();
-      if (res.statusCode != 200) {
-        await res.drain<void>();
-        throw ApiError(res.statusCode, 'The server did not send it (${res.statusCode})');
-      }
-      final data = res.map((c) => c is Uint8List ? c : Uint8List.fromList(c));
-      final Uri? saved;
-      if (FilePicker.supportsSaveFileFromStream) {
-        saved = await FilePicker.saveFileFromStream(fileName: item, data: data);
-      } else {
-        final b = BytesBuilder(copy: false);
-        await for (final c in data) {
-          b.add(c);
-        }
-        saved = await FilePicker.saveFile(fileName: item, bytes: b.takeBytes());
-      }
+      final q = Uri(queryParameters: {'item': item}).query;
+      final saved = await saveFromGateway(widget.gw, '/api/v1/addons/${widget.name}/download/$act?$q', item);
       if (mounted && saved != null) toast(context, '$item saved');
-    } on SocketException catch (e) {
-      if (mounted) toast(context, 'Download failed: ${e.message}');
     } catch (e) {
       if (mounted) toast(context, errText(e));
     }
