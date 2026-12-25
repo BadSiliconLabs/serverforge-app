@@ -16,7 +16,8 @@ void main() {
   });
 
   group('keyfile', () {
-    const good = '{"serverforge_keyfile": 1, "server_url": "https://gateway.home.lan/", "server_id": "S", "server_name": "forge01",'
+    const good =
+        '{"serverforge_keyfile": 1, "server_url": "https://gateway.home.lan/", "server_id": "S", "server_name": "forge01",'
         ' "ca_sha256": "4cfb986f8755941919398f1ac881ce655689e7fa69016799303ace6f18b8fdeb", "user": "admin", "device": "phone",'
         ' "device_id": "D", "private_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"}';
     test('parses, trims the address', () {

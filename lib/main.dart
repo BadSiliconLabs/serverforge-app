@@ -17,22 +17,22 @@ class ServerforgeApp extends StatelessWidget {
   const ServerforgeApp({super.key, required this.state});
 
   ThemeData _theme(Brightness b) => ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE8833A), brightness: b),
-        useMaterial3: true,
-        listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16)),
-      );
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE8833A), brightness: b),
+    useMaterial3: true,
+    listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16)),
+  );
 
   @override
   Widget build(BuildContext context) => AppScope(
-        state: state,
-        child: MaterialApp(
-          title: 'serverforge',
-          debugShowCheckedModeBanner: false,
-          theme: _theme(Brightness.light),
-          darkTheme: _theme(Brightness.dark),
-          home: const _Gate(),
-        ),
-      );
+    state: state,
+    child: MaterialApp(
+      title: 'serverforge',
+      debugShowCheckedModeBanner: false,
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      home: const _Gate(),
+    ),
+  );
 }
 
 /// The optional lock (fingerprint or screen lock), then the open server or the server list.

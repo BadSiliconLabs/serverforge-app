@@ -6,8 +6,30 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 
-/// The server's settings. A change is a plan first (a dry run on the server), shown in full;
-/// only "Apply" with that plan's approval runs it.
+/// The settings that steer each risky module (a change to one makes that module's warning show).
+const _riskyKeys = {
+  'ssh': ['SSH_PORT', 'SSH_PASSWORD_AUTH', 'SSH_PERMIT_ROOT', 'SSH_ALLOW_USERS', 'ADMIN_PUBKEY'],
+  'ssh2fa': ['SSH_2FA'],
+  'firewall': ['FW_'],
+  'links': ['NET_LINKS', 'EXPOSE_'],
+  'raid': ['RAID_'],
+  'pool': ['POOL_'],
+  'user': ['ADMIN_'],
+};
+
+/// Modules whose changes can cut you off, or erase data: named before Apply (AGENTS.md "Hard stops").
+const _risky = {
+  'ssh': 'SSH: a mistake can lock everyone out. Keep another way in until you have logged in again.',
+  'ssh2fa': 'SSH logins will need a code from your phone.',
+  'firewall': 'The firewall: what can reach the server changes.',
+  'links': 'How the server answers on each connection changes.',
+  'raid': 'RAID: this ERASES the disks it is given.',
+  'pool': 'The disk pool and its mounts change.',
+  'user': 'The admin account changes.',
+};
+
+/// The server's settings. A change becomes a plan first (a dry run on the server) and runs only when
+/// you apply that plan.
 class ServerTab extends StatefulWidget {
   final Gateway gw;
   const ServerTab({super.key, required this.gw});
@@ -20,34 +42,36 @@ class _ServerTabState extends State<ServerTab> {
   String _filter = '';
   Key _k = UniqueKey();
 
-  Future<void> _edit(Map s) async {
-    final key = '${s['key']}';
-    final secret = s['secret'] == true;
-    final ctl = TextEditingController(text: _changes[key] ?? (secret ? '' : '${s['value']}'));
+  Future<void> _edit(String key, {String current = '', bool secret = false}) async {
+    final ctl = TextEditingController(text: _changes[key] ?? (secret ? '' : current));
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(key, style: const TextStyle(fontFamily: 'monospace')),
+        title: Text(key, style: mono),
         content: TextField(
           controller: ctl,
           autofocus: true,
           obscureText: secret,
-          decoration: InputDecoration(helperText: secret ? 'A secret: leave empty to keep the current one' : null, border: const OutlineInputBorder()),
+          onSubmitted: (t) => Navigator.pop(ctx, t),
+          decoration: InputDecoration(border: const OutlineInputBorder(), helperText: secret ? 'Leave empty to keep the current value' : null),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: const Text('Change')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: const Text('Save')),
         ],
       ),
     );
     if (v == null || (secret && v.isEmpty)) return;
-    setState(() => v == '${s['value']}' && !secret ? _changes.remove(key) : _changes[key] = v);
+    setState(() => (!secret && v == current) ? _changes.remove(key) : _changes[key] = v);
   }
 
-  Future<void> _plan() async {
-    final changes = Map<String, String>.from(_changes);
-    final res = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PlanScreen(gw: widget.gw, changes: changes)));
-    if (res == true) {
+  Future<void> _review() async {
+    final applied = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PlanScreen(gw: widget.gw, changes: Map.of(_changes)),
+      ),
+    );
+    if (applied == true) {
       setState(() {
         _changes.clear();
         _k = UniqueKey();
@@ -56,57 +80,76 @@ class _ServerTabState extends State<ServerTab> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        floatingActionButton: _changes.isEmpty
-            ? null
-            : FloatingActionButton.extended(onPressed: _plan, icon: const Icon(Icons.fact_check_outlined), label: Text('Review ${_changes.length} change${_changes.length == 1 ? '' : 's'}')),
-        body: Loader<Map>(
-          key: _k,
-          load: () async => await widget.gw.get('/api/v1/config') as Map,
-          builder: (context, d, reload) {
-            final all = ((d['settings'] as List?) ?? []).cast<Map>();
-            final shown = all.where((s) => _filter.isEmpty || '${s['key']} ${s['value']}'.toLowerCase().contains(_filter.toLowerCase())).toList();
-            final newKey = _filter.trim().toUpperCase();
-            final canAdd = RegExp(r'^[A-Z][A-Z0-9_]{1,63}$').hasMatch(newKey) && !all.any((s) => s['key'] == newKey) && !_changes.containsKey(newKey);
-            final added = _changes.keys.where((k) => !all.any((s) => s['key'] == k)).toList();
-            return ListView(padding: const EdgeInsets.only(bottom: 96), children: [
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      floatingActionButton: _changes.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _review,
+              icon: const Icon(Icons.fact_check_outlined),
+              label: Text('Review ${plural(_changes.length, 'change')}'),
+            ),
+      body: Loader<Map>(
+        key: _k,
+        load: () async => await widget.gw.get('/api/v1/config') as Map,
+        builder: (context, d, reload) {
+          final all = ((d['settings'] as List?) ?? const []).cast<Map>();
+          final current = {for (final s in all) '${s['key']}': s};
+          final q = _filter.trim();
+          final shown = all.where((s) => q.isEmpty || '${s['key']} ${s['value']}'.toLowerCase().contains(q.toLowerCase())).toList();
+          final newKey = q.toUpperCase();
+          final canAdd = RegExp(r'^[A-Z][A-Z0-9_]{1,63}$').hasMatch(newKey) && !current.containsKey(newKey) && !_changes.containsKey(newKey);
+
+          Widget row(String key, {required bool secret, String value = ''}) {
+            final changed = _changes.containsKey(key);
+            final show = changed ? (secret ? '••• (new)' : _changes[key]!) : value;
+            return ListTile(
+              dense: true,
+              title: Text(key, style: mono),
+              subtitle: Text(
+                show.isEmpty ? '(empty)' : show,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: changed ? TextStyle(color: cs.primary, fontWeight: FontWeight.w600) : null,
+              ),
+              trailing: changed ? IconButton(icon: const Icon(Icons.undo), tooltip: 'Undo', onPressed: () => setState(() => _changes.remove(key))) : null,
+              onTap: () => _edit(key, current: value, secret: secret),
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 96),
+            children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: SearchBar(hintText: 'Find a setting', leading: const Icon(Icons.search), onChanged: (v) => setState(() => _filter = v)),
+                child: SearchBar(hintText: 'Find or add a setting', leading: const Icon(Icons.search), onChanged: (v) => setState(() => _filter = v)),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Text('${d['path']} · tap a setting to change it; nothing changes until you approve the plan.', style: Theme.of(context).textTheme.bodySmall),
-              ),
-              for (final k in added)
-                ListTile(
-                  dense: true,
-                  title: Text(k, style: const TextStyle(fontFamily: 'monospace')),
-                  subtitle: Text('new: ${RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(k) ? '•••' : _changes[k]}', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
-                  trailing: IconButton(icon: const Icon(Icons.undo), onPressed: () => setState(() => _changes.remove(k))),
-                  onTap: () => _edit({'key': k, 'value': '', 'secret': RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(k)}),
-                ),
+              if (_changes.isNotEmpty)
+                Section('Your changes', [
+                  for (final k in _changes.keys)
+                    row(k, secret: current[k]?['secret'] == true || isSecretKey(k), value: current.containsKey(k) ? '${current[k]!['value']}' : ''),
+                ], trailing: TextButton(onPressed: () => setState(_changes.clear), child: const Text('Discard'))),
               if (canAdd)
                 ListTile(
                   leading: const Icon(Icons.add),
-                  title: Text('Add $newKey', style: const TextStyle(fontFamily: 'monospace')),
-                  subtitle: const Text('Not in the config yet (every setting is in config.example.env)'),
-                  onTap: () => _edit({'key': newKey, 'value': '', 'secret': RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(newKey)}),
+                  title: Text('Add $newKey', style: mono),
+                  subtitle: const Text('Not in the config yet. Every setting is described in config.example.env.'),
+                  onTap: () => _edit(newKey, secret: isSecretKey(newKey)),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text('${d['path']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+              ),
               for (final s in shown)
-                ListTile(
-                  dense: true,
-                  title: Text('${s['key']}', style: const TextStyle(fontFamily: 'monospace')),
-                  subtitle: Text(_changes.containsKey(s['key']) ? (s['secret'] == true ? '••• (new)' : '→ ${_changes[s['key']]}') : '${s['value']}',
-                      maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: _changes.containsKey(s['key']) ? TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600) : null),
-                  trailing: _changes.containsKey(s['key']) ? IconButton(icon: const Icon(Icons.undo), onPressed: () => setState(() => _changes.remove(s['key']))) : null,
-                  onTap: () => _edit(s),
-                ),
-            ]);
-          },
-        ),
-      );
+                if (!_changes.containsKey(s['key'])) row('${s['key']}', secret: s['secret'] == true, value: '${s['value']}'),
+              if (shown.isEmpty && !canAdd && !_changes.keys.any((k) => k.contains(newKey))) const ListTile(title: Text('No setting matches')),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class PlanScreen extends StatefulWidget {
@@ -118,9 +161,8 @@ class PlanScreen extends StatefulWidget {
 }
 
 class _PlanScreenState extends State<PlanScreen> {
-  Map? _plan;
-  String? _token, _error, _job;
-  Map? _jobState;
+  Map? _plan, _job;
+  String? _token, _error, _jobId;
   Timer? _poll;
 
   @override
@@ -147,12 +189,31 @@ class _PlanScreenState extends State<PlanScreen> {
     }
   }
 
+  List<Map> get _modules => ((_plan?['modules'] as List?) ?? const []).cast<Map>();
+  List<String> _changesOf(Map m) => ((m['changes'] as List?) ?? const []).map((e) => '$e').toList();
+
+  /// Files a module would rewrite: real changes. Everything else in a dry run is commands serverforge
+  /// runs on every run anyway (ufw allow, mkdir -p, systemctl enable...), which change nothing that is right.
+  List<String> _writesOf(Map m) => _changesOf(m).where((c) => c.startsWith('would ')).toList();
+
+  /// Risky modules this plan really touches: their files change, or one of their settings does.
+  List<String> get _riskyHere => [
+    for (final m in _modules)
+      if (_risky.containsKey(m['name']) && (_writesOf(m).isNotEmpty || widget.changes.keys.any((k) => (_riskyKeys[m['name']] ?? const []).any(k.startsWith))))
+        '${m['name']}',
+  ];
+
   Future<void> _apply() async {
+    final risky = _riskyHere;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Apply this plan?'),
-        content: const Text('serverforge makes exactly these changes on the server now. Changes to SSH, the firewall or published services can cut connections.'),
+        content: Text(
+          risky.isEmpty
+              ? 'serverforge makes these changes on the server now.'
+              : 'serverforge makes these changes on the server now, including:\n\n${risky.map((m) => '• ${_risky[m]}').join('\n')}',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Apply')),
@@ -162,7 +223,7 @@ class _PlanScreenState extends State<PlanScreen> {
     if (ok != true) return;
     try {
       final r = await widget.gw.post('/api/v1/apply', {'approval_token': _token}) as Map;
-      setState(() => _job = r['job'] as String?);
+      setState(() => _jobId = r['job'] as String?);
       _poll = Timer.periodic(const Duration(seconds: 3), (_) => _check());
     } on ApiError catch (e) {
       setState(() => _error = e.message);
@@ -171,56 +232,124 @@ class _PlanScreenState extends State<PlanScreen> {
 
   Future<void> _check() async {
     try {
-      final j = await widget.gw.get('/api/v1/jobs/$_job') as Map;
+      final j = await widget.gw.get('/api/v1/jobs/$_jobId') as Map;
       if (!mounted) return;
-      setState(() => _jobState = j);
+      setState(() => _job = j);
       if (j['finished'] != null) _poll?.cancel();
     } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    final mono = const TextStyle(fontFamily: 'monospace', fontSize: 12);
-    final modules = ((_plan?['modules'] as List?) ?? []).cast<Map>();
-    final j = _jobState;
-    final report = j?['report'] as Map?;
+    final cs = Theme.of(context).colorScheme;
+    final changing = _modules.where((m) => _writesOf(m).isNotEmpty).toList();
+    final routine = _modules.where((m) => _writesOf(m).isEmpty && _changesOf(m).isNotEmpty).toList();
+    final report = _job?['report'] as Map?;
+    final done = _job?['finished'] != null;
+
+    Widget body;
+    if (_error != null) {
+      body = EmptyState(icon: Icons.block, text: _error!);
+    } else if (_plan == null) {
+      body = const Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Dry run on the server…')]),
+      );
+    } else if (_jobId == null) {
+      body = ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          Section('Settings', [
+            for (final e in widget.changes.entries)
+              ListTile(
+                dense: true,
+                title: Text(e.key, style: mono),
+                subtitle: Text(isSecretKey(e.key) ? '•••' : (e.value.isEmpty ? '(empty)' : e.value)),
+              ),
+          ]),
+          for (final m in _riskyHere)
+            Card.filled(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              color: cs.errorContainer,
+              child: ListTile(leading: const Icon(Icons.warning_amber), title: Text(_risky[m]!)),
+            ),
+          Section(changing.isEmpty ? 'No files on the server change' : 'Files that would change', [
+            if (changing.isEmpty) const ListTile(dense: true, title: Text('Only the config is saved. Modules that read the setting pick it up when they run.')),
+            for (final m in changing)
+              ExpansionTile(
+                shape: const Border(),
+                title: Text('${m['name']}'),
+                subtitle: Text(plural(_writesOf(m).length, 'file')),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [SelectableText(_changesOf(m).join('\n'), style: mono)],
+              ),
+          ]),
+          if (routine.isNotEmpty)
+            Card.outlined(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                shape: const Border(),
+                title: const Text('Re-applied, as on every run'),
+                subtitle: Text('${plural(routine.length, 'module')}: commands that keep things as they are'),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final m in routine) SelectableText('${m['name']}\n  ${_changesOf(m).join('\n  ')}\n', style: mono)],
+              ),
+            ),
+        ],
+      );
+    } else {
+      final failed = ((report?['failed'] as List?) ?? const []).map((e) => '$e').toList();
+      final title = !done ? 'Running…' : (report?['ok'] == true ? 'Done' : 'Finished with problems');
+      body = ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          Section(title, [
+            if (!done) const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 16), child: LinearProgressIndicator()),
+            if (failed.isNotEmpty)
+              ListTile(
+                leading: Icon(Icons.error, color: cs.error),
+                title: Text('Failed: ${failed.join(', ')}'),
+              ),
+            if (report?['reboot_required'] == true)
+              const ListTile(
+                leading: Icon(Icons.restart_alt),
+                title: Text('The server needs a reboot'),
+                subtitle: Text('Do it when it suits you; the app does not reboot it.'),
+              ),
+            if (done && failed.isEmpty && report?['ok'] == true) const ListTile(leading: Icon(Icons.check_circle), title: Text('Every module finished')),
+          ]),
+          for (final s in ((report?['manual_steps'] as List?) ?? const []).cast<Map>())
+            Section('To do: ${s['module']}', [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: SelectableText('${s['text']}', style: mono),
+              ),
+            ]),
+          if ('${_job?['log'] ?? ''}'.isNotEmpty)
+            Card.outlined(
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                shape: const Border(),
+                title: const Text('Log'),
+                childrenPadding: const EdgeInsets.all(12),
+                children: [SelectableText(const LineSplitter().convert('${_job!['log']}').reversed.take(80).toList().reversed.join('\n'), style: mono)],
+              ),
+            ),
+        ],
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(title: Text(_job == null ? 'The plan' : 'Applying')),
-      body: _error != null
-          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
-          : _plan == null
-              ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Dry run on the server…')]))
-              : ListView(padding: const EdgeInsets.only(bottom: 96), children: [
-                  Section('Settings', [
-                    for (final e in widget.changes.entries)
-                      ListTile(dense: true, title: Text(e.key, style: mono), subtitle: Text(RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(e.key) ? '•••' : e.value)),
-                  ]),
-                  if (_job == null)
-                    Section('What would change', [
-                      for (final m in modules)
-                        ExpansionTile(
-                          title: Text('${m['name']}'),
-                          subtitle: Text('${((m['changes'] as List?) ?? []).length} change(s)'),
-                          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          children: [SelectableText(((m['changes'] as List?) ?? ['nothing']).join('\n'), style: mono)],
-                        ),
-                    ]),
-                  if (_job != null)
-                    Section(j == null ? 'Started' : (j['finished'] == null ? 'Running…' : (report?['ok'] == true ? 'Done' : 'Finished with problems')), [
-                      if (j?['finished'] == null) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
-                      if (report != null && (report['failed'] as List? ?? []).isNotEmpty) ListTile(title: Text('Failed: ${(report['failed'] as List).join(', ')}')),
-                      if (report != null && report['reboot_required'] == true) const ListTile(leading: Icon(Icons.restart_alt), title: Text('The server needs a reboot (do it when it suits you).')),
-                      for (final s in ((report?['manual_steps'] as List?) ?? []).cast<Map>())
-                        Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: SelectableText('${s['text']}', style: mono)),
-                      if (j != null && '${j['log']}'.isNotEmpty)
-                        ExpansionTile(title: const Text('Log'), childrenPadding: const EdgeInsets.all(12), children: [
-                          SelectableText(const LineSplitter().convert('${j['log']}').reversed.take(80).toList().reversed.join('\n'), style: mono),
-                        ]),
-                    ]),
-                ]),
-      floatingActionButton: _token != null && _job == null
+      appBar: AppBar(title: Text(_jobId == null ? 'Review' : 'Applying')),
+      body: body,
+      floatingActionButton: _token != null && _jobId == null
           ? FloatingActionButton.extended(onPressed: _apply, icon: const Icon(Icons.check), label: const Text('Apply'))
-          : (j?['finished'] != null ? FloatingActionButton.extended(onPressed: () => Navigator.pop(context, true), icon: const Icon(Icons.done), label: const Text('Close')) : null),
+          : (done
+                ? FloatingActionButton.extended(onPressed: () => Navigator.pop(context, true), icon: const Icon(Icons.done), label: const Text('Close'))
+                : null),
     );
   }
 }

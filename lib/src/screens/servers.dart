@@ -88,34 +88,49 @@ class _ServersScreenState extends State<ServersScreen> {
   }
 
   void _addSheet() => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (ctx) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text('On the server, the keyfile for this phone is shown with\n'
-                  'sudo qrencode -t ANSIUTF8 < /etc/serverforge/gateway/keys/USER-DEVICE.sfkey'),
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'On the server, the keyfile for this phone is shown with\n'
+              'sudo qrencode -t ANSIUTF8 < /etc/serverforge/gateway/keys/USER-DEVICE.sfkey',
             ),
-            ListTile(leading: const Icon(Icons.qr_code_scanner), title: const Text('Scan its QR code'), onTap: () {
+          ),
+          ListTile(
+            leading: const Icon(Icons.qr_code_scanner),
+            title: const Text('Scan its QR code'),
+            onTap: () {
               Navigator.pop(ctx);
               _scan();
-            }),
-            ListTile(leading: const Icon(Icons.file_open_outlined), title: const Text('Open the .sfkey file'), onTap: () {
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_open_outlined),
+            title: const Text('Open the .sfkey file'),
+            onTap: () {
               Navigator.pop(ctx);
               _file();
-            }),
-          ]),
-        ),
-      );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _confirmRemove(SavedServer s) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Remove ${s.kf.serverName}?'),
-        content: const Text('Its keyfile is deleted from this phone. To use it again you need a new keyfile '
-            'from the server (sf-gateway device add). Also revoke this one there: sf-gateway device revoke.'),
+        content: const Text(
+          'Its keyfile is deleted from this phone. To use it again you need a new keyfile '
+          'from the server (sf-gateway device add). Also revoke this one there: sf-gateway device revoke.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
@@ -128,47 +143,63 @@ class _ServersScreenState extends State<ServersScreen> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    final notice = app.notice;
+    if (notice != null) {
+      app.notice = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? toast(context, notice) : null);
+    }
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Your servers'), actions: [IconButton(icon: const Icon(Icons.info_outline), tooltip: 'About', onPressed: () => showAbout(context))]),
+      appBar: AppBar(
+        title: const Text('Your servers'),
+        actions: [IconButton(icon: const Icon(Icons.info_outline), tooltip: 'About', onPressed: () => showAbout(context))],
+      ),
       floatingActionButton: FloatingActionButton.extended(onPressed: _addSheet, icon: const Icon(Icons.add), label: const Text('Add server')),
       body: !app.loaded
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.only(bottom: 96), children: [
-              if (app.servers.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-                  child: Column(children: [
-                    Icon(Icons.dns_outlined, size: 56, color: cs.primary),
-                    const SizedBox(height: 16),
-                    Text('No servers yet', style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    const Text('Signing in takes three things: your username and password, and a keyfile the server '
-                        'made for this phone. Add the server with that keyfile.', textAlign: TextAlign.center),
-                  ]),
-                ),
-              for (final s in app.servers)
-                ListTile(
-                  leading: CircleAvatar(child: Text(s.kf.serverName.isEmpty ? '?' : s.kf.serverName[0].toUpperCase())),
-                  title: Text(s.kf.serverName),
-                  subtitle: Text('${s.kf.user} · ${Uri.parse(s.kf.serverUrl).host}${s.kf.caSha256 != null ? ' · home certificate' : ''}'),
-                  trailing: _opening == s.kf.key
-                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                      : PopupMenuButton<String>(
-                          onSelected: (_) => _confirmRemove(s),
-                          itemBuilder: (_) => [const PopupMenuItem(value: 'remove', child: Text('Remove from this phone'))],
+          : ListView(
+              padding: const EdgeInsets.only(bottom: 96),
+              children: [
+                if (app.servers.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                    child: Column(
+                      children: [
+                        Icon(Icons.dns_outlined, size: 56, color: cs.primary),
+                        const SizedBox(height: 16),
+                        Text('No servers yet', style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Signing in takes three things: your username and password, and a keyfile the server '
+                          'made for this phone. Add the server with that keyfile.',
+                          textAlign: TextAlign.center,
                         ),
-                  onTap: _opening == null ? () => _open(s) : null,
+                      ],
+                    ),
+                  ),
+                for (final s in app.servers)
+                  ListTile(
+                    leading: CircleAvatar(child: Text(s.kf.serverName.isEmpty ? '?' : s.kf.serverName[0].toUpperCase())),
+                    title: Text(s.kf.serverName),
+                    subtitle: Text('${s.kf.user} · ${Uri.parse(s.kf.serverUrl).host}'),
+                    trailing: _opening == s.kf.key
+                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                        : PopupMenuButton<String>(
+                            onSelected: (_) => _confirmRemove(s),
+                            itemBuilder: (_) => [const PopupMenuItem(value: 'remove', child: Text('Remove from this phone'))],
+                          ),
+                    onTap: _opening == null ? () => _open(s) : null,
+                  ),
+                if (app.servers.isNotEmpty) const Divider(),
+                SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint),
+                  title: const Text('Lock the app'),
+                  subtitle: const Text('Fingerprint or screen lock each time it opens'),
+                  value: _lock,
+                  onChanged: _toggleLock,
                 ),
-              if (app.servers.isNotEmpty) const Divider(),
-              SwitchListTile(
-                secondary: const Icon(Icons.fingerprint),
-                title: const Text('Lock the app'),
-                subtitle: const Text('Fingerprint or screen lock each time it opens'),
-                value: _lock,
-                onChanged: _toggleLock,
-              ),
-            ]),
+              ],
+            ),
     );
   }
 }
@@ -183,21 +214,27 @@ class _ScanScreenState extends State<_ScanScreen> {
   bool _done = false;
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Scan the keyfile')),
-        body: Stack(children: [
-          MobileScanner(onDetect: (c) {
+    appBar: AppBar(title: const Text('Scan the keyfile')),
+    body: Stack(
+      children: [
+        MobileScanner(
+          onDetect: (c) {
             final v = c.barcodes.isEmpty ? null : c.barcodes.first.rawValue;
             if (_done || v == null || !v.contains('serverforge_keyfile')) return;
             _done = true;
             Navigator.pop(context, v);
-          }),
-          const Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Card(child: Padding(padding: EdgeInsets.all(12), child: Text('Point the camera at the QR code the server printed'))),
+          },
+        ),
+        const Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Card(
+              child: Padding(padding: EdgeInsets.all(12), child: Text('Point the camera at the QR code the server printed')),
             ),
           ),
-        ]),
-      );
+        ),
+      ],
+    ),
+  );
 }

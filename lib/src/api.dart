@@ -25,12 +25,6 @@ class Gateway {
   final void Function(String refresh)? onRefresh;
   HttpClient? _client;
 
-  /// Tests only: send every connection through this HTTP proxy ("host:port").
-  static String? testProxy;
-  static void _proxy(HttpClient c) {
-    if (testProxy != null) c.findProxy = (_) => 'PROXY $testProxy';
-  }
-
   Gateway(this.kf, {this.caPem, this.refresh, this.onSignedOut, this.onRefresh});
 
   bool get isAdmin => role == 'admin';
@@ -52,7 +46,6 @@ class Gateway {
     if (want == null) return;
     if (caPem != null && await sha256Hex(pemToDer(caPem!)) == want) return;
     final c = HttpClient()..badCertificateCallback = (_, _, _) => true; // only for this one download
-    _proxy(c);
     try {
       final req = await c.getUrl(Uri.parse('${kf.serverUrl}/api/v1/ca')).timeout(const Duration(seconds: 15));
       final res = await req.close().timeout(const Duration(seconds: 15));
@@ -85,7 +78,6 @@ class Gateway {
       _client = HttpClient();
     }
     _client!.connectionTimeout = const Duration(seconds: 15);
-    _proxy(_client!);
     return _client!;
   }
 
@@ -154,8 +146,12 @@ class Gateway {
       throw ApiError(0, 'This is a different server than the one the keyfile was made on.');
     }
     final sig = await _sign(ch['challenge'] as String, ch['server_id'] as String);
-    final r = await _raw('POST', '/api/v1/auth/$what',
-        body: {'user': kf.user, 'device_id': kf.deviceId, 'challenge': ch['challenge'], 'signature': sig, ...extra}, auth: false) as Map;
+    final r = await _raw(
+      'POST',
+      '/api/v1/auth/$what',
+      body: {'user': kf.user, 'device_id': kf.deviceId, 'challenge': ch['challenge'], 'signature': sig, ...extra},
+      auth: false,
+    ) as Map;
     access = r['access'] as String;
     refresh = r['refresh'] as String;
     role = r['role'] as String?;

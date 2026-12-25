@@ -1,23 +1,56 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 
-void toast(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+void toast(BuildContext context, String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
 
 String errText(Object e) => e is ApiError ? e.message : 'Something went wrong: $e';
 
-/// Loads something, shows a spinner, an error with "Try again", or the result. Pull down to reload.
+/// The gateway shows these settings as ••• (same rule as SECRET_KEY_RE in sf-gateway).
+final _secretKey = RegExp(r'PASS|TOKEN|KEY|SECRET|HASH|PRIVATE', caseSensitive: false);
+bool isSecretKey(String key) => _secretKey.hasMatch(key);
+
+/// "1 title", "3 titles"
+String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : (many ?? '${one}s')}';
+
+const mono = TextStyle(fontFamily: 'monospace', fontSize: 13);
+
+/// Loads something: a spinner, an error with "Try again", or the result. Pull down to reload.
+/// With [every], it reloads quietly in the background and keeps what it shows if that fails.
 class Loader<T> extends StatefulWidget {
   final Future<T> Function() load;
   final Widget Function(BuildContext, T, Future<void> Function() reload) builder;
-  const Loader({super.key, required this.load, required this.builder});
+  final Duration? every;
+  const Loader({super.key, required this.load, required this.builder, this.every});
   @override
   State<Loader<T>> createState() => _LoaderState<T>();
 }
 
 class _LoaderState<T> extends State<Loader<T>> {
   late Future<T> _f = widget.load();
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.every != null) {
+      _timer = Timer.periodic(widget.every!, (_) async {
+        try {
+          final v = await widget.load();
+          if (mounted) setState(() => _f = Future.value(v));
+        } catch (_) {}
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
   Future<void> reload() async {
     final f = widget.load();
     setState(() => _f = f);
@@ -28,28 +61,60 @@ class _LoaderState<T> extends State<Loader<T>> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
-        future: _f,
-        builder: (context, snap) {
-          if (snap.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.cloud_off_outlined, size: 40, color: Theme.of(context).colorScheme.error),
-                  const SizedBox(height: 12),
-                  Text(errText(snap.error!), textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton.tonal(onPressed: reload, child: const Text('Try again')),
-                ]),
-              ),
-            );
-          }
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          return RefreshIndicator(onRefresh: reload, child: widget.builder(context, snap.data as T, reload));
-        },
-      );
+    future: _f,
+    builder: (context, snap) {
+      if (snap.hasError) {
+        return EmptyState(
+          icon: Icons.cloud_off_outlined,
+          text: errText(snap.error!),
+          action: FilledButton.tonal(onPressed: reload, child: const Text('Try again')),
+        );
+      }
+      if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+      return RefreshIndicator(onRefresh: reload, child: widget.builder(context, snap.data as T, reload));
+    },
+  );
 }
 
+/// An icon and a line of text in the middle of the screen (nothing yet, nothing found, an error).
+class EmptyState extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Widget? action;
+  const EmptyState({super.key, required this.icon, required this.text, this.action});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(), // pull to refresh works here too
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 40, color: cs.outline),
+                  const SizedBox(height: 12),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                  if (action != null) ...[const SizedBox(height: 16), action!],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A titled card of rows.
 class Section extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -57,19 +122,25 @@ class Section extends StatelessWidget {
   const Section(this.title, this.children, {super.key, this.trailing});
   @override
   Widget build(BuildContext context) => Card.outlined(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-              child: Row(children: [
-                Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+    margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
                 ?trailing,
-              ]),
+              ],
             ),
-            ...children,
-          ]),
-        ),
-      );
+          ),
+          ...children,
+        ],
+      ),
+    ),
+  );
 }

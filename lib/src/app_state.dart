@@ -11,6 +11,9 @@ class AppState extends ChangeNotifier {
   Gateway? gw;
   bool loaded = false;
 
+  /// A message for the server list (a session that ended on its own), shown once.
+  String? notice;
+
   Future<void> load() async {
     servers = await Store.load();
     loaded = true;
@@ -37,18 +40,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Gateway gatewayFor(SavedServer s) => Gateway(s.kf, caPem: s.caPem, refresh: s.refresh, onRefresh: (r) {
-        s.refresh = r;
-        _persist();
-      }, onSignedOut: () {
-        s.refresh = null;
-        _persist();
-        if (current == s) {
-          current = null;
-          gw = null;
-          notifyListeners();
-        }
-      });
+  Gateway gatewayFor(SavedServer s) => Gateway(
+    s.kf,
+    caPem: s.caPem,
+    refresh: s.refresh,
+    onRefresh: (r) {
+      s.refresh = r;
+      _persist();
+    },
+    onSignedOut: () {
+      s.refresh = null;
+      _persist();
+      if (current == s) {
+        notice = 'Signed out of ${s.kf.serverName}: sign in again';
+        current = null;
+        gw = null;
+        notifyListeners();
+      }
+    },
+  );
 
   /// Opens a server: with the stored refresh token (and this device's signature) when there is one.
   Future<bool> resume(SavedServer s) async {

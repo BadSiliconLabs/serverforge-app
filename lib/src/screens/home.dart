@@ -22,24 +22,28 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = AppScope.of(context);
     final gw = app.gw!;
     final admin = gw.isAdmin;
+    NavigationDestination dest(IconData off, IconData on, String label) => NavigationDestination(icon: Icon(off), selectedIcon: Icon(on), label: label);
     final tabs = <(NavigationDestination, Widget)>[
-      if (admin) (const NavigationDestination(icon: Icon(Icons.speed_outlined), selectedIcon: Icon(Icons.speed), label: 'Overview'), OverviewTab(gw: gw)),
-      (const NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie), label: 'Media'), MediaTab(gw: gw)),
-      (const NavigationDestination(icon: Icon(Icons.apps_outlined), selectedIcon: Icon(Icons.apps), label: 'Apps'), AppsTab(gw: gw)),
-      if (admin) (const NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'Server'), ServerTab(gw: gw)),
-      (const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'), AccountTab(gw: gw)),
+      if (admin) (dest(Icons.speed_outlined, Icons.speed, 'Overview'), OverviewTab(gw: gw)),
+      (dest(Icons.movie_outlined, Icons.movie, 'Media'), MediaTab(gw: gw)),
+      (dest(Icons.apps_outlined, Icons.apps, 'Apps'), AppsTab(gw: gw)),
+      if (admin) (dest(Icons.tune_outlined, Icons.tune, 'Server'), ServerTab(gw: gw)),
+      (dest(Icons.person_outline, Icons.person, 'Account'), AccountTab(gw: gw)),
     ];
     final i = _i.clamp(0, tabs.length - 1);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(app.current!.kf.serverName),
-        leading: app.servers.length > 1 ? IconButton(icon: const Icon(Icons.swap_horiz), tooltip: 'Other servers', onPressed: app.close) : null,
-      ),
-      body: IndexedStack(index: i, children: [for (final t in tabs) t.$2]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: i,
-        onDestinationSelected: (v) => setState(() => _i = v),
-        destinations: [for (final t in tabs) t.$1],
+    // back goes to the first tab, then leaves the app
+    return PopScope(
+      canPop: i == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _i = 0);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(app.current!.kf.serverName),
+          leading: app.servers.length > 1 ? IconButton(icon: const Icon(Icons.swap_horiz), tooltip: 'Other servers', onPressed: app.close) : null,
+        ),
+        body: IndexedStack(index: i, children: [for (final t in tabs) t.$2]),
+        bottomNavigationBar: NavigationBar(selectedIndex: i, onDestinationSelected: (v) => setState(() => _i = v), destinations: [for (final t in tabs) t.$1]),
       ),
     );
   }

@@ -12,8 +12,7 @@ class SavedServer {
   SavedServer(this.kf, {this.caPem, this.refresh});
 
   Map<String, Object?> toJson() => {'keyfile': kf.toJson(), 'ca_pem': caPem, 'refresh': refresh};
-  static SavedServer fromJson(Map j) =>
-      SavedServer(Keyfile.parse(jsonEncode(j['keyfile'])), caPem: j['ca_pem'] as String?, refresh: j['refresh'] as String?);
+  static SavedServer fromJson(Map j) => SavedServer(Keyfile.parse(jsonEncode(j['keyfile'])), caPem: j['ca_pem'] as String?, refresh: j['refresh'] as String?);
 }
 
 /// Everything lives in the Android keystore-backed storage, never in plain files.
@@ -31,8 +30,7 @@ class Store {
     }
   }
 
-  static Future<void> save(List<SavedServer> servers) =>
-      _s.write(key: _key, value: jsonEncode(servers.map((e) => e.toJson()).toList()));
+  static Future<void> save(List<SavedServer> servers) => _s.write(key: _key, value: jsonEncode(servers.map((e) => e.toJson()).toList()));
 
   static Future<bool> lockEnabled() async => (await _s.read(key: 'lock')) == 'yes';
   static Future<void> setLock(bool on) => _s.write(key: 'lock', value: on ? 'yes' : 'no');
