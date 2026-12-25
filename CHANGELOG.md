@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased (0.10.0)
+
+- People (Account, admins): add family or admins, a keyfile as a QR code to scan on their phone (and their
+  password, shown once), a keyfile for another device, a new password, revoke a device, remove someone.
+- History (Overview): CPU, memory, disk and network over 6 hours, a day, a week or a month.
+- Update an app (its page) when the weekly check has downloaded a newer image: the server does it in the
+  background, the app follows it; if the new one does not come up healthy the server puts the old one back,
+  and the app shows why (the new container's last lines).
+- Jellyfin theme (Server > Plugins): Forge (this app's look), pinned community themes (where each comes from,
+  its SHA-256, what it loads from outside), or Jellyfin's own.
+- The theme comes from serverforge's design tokens (tokens.dart), shared with the dashboard and Jellyfin's
+  Forge: a deeper ember in the light theme so text on it reads well; rings amber from 75%, red from 90%.
+- Needs serverforge 1.11 (People, History, updates, themes).
+
 ## 0.9.0
 
 - Alerts on this phone (Account): a notification when something on the server needs you, checked every
