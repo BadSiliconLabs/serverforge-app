@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 import '../widgets.dart';
-import 'addons.dart';
 import 'plugins.dart';
 import 'terminal_screen.dart';
 
@@ -136,13 +135,6 @@ class _ServerTabState extends State<ServerTab> {
                       title: 'Terminal',
                       subtitle: 'SSH into the server, from anywhere the app works',
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(gw: widget.gw))),
-                    ),
-                    NavTile(
-                      icon: Icons.widgets_rounded,
-                      color: const Color(0xFF22C55E),
-                      title: 'Add-ons',
-                      subtitle: 'Extra services with their own controls, e.g. a Minecraft server',
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddonsScreen(gw: widget.gw))),
                     ),
                     NavTile(
                       icon: Icons.extension_rounded,

@@ -13,6 +13,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'addons.dart';
 
 const _names = {
   'jellyfin': 'Jellyfin',
@@ -63,9 +64,16 @@ class AppsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Loader<List>(
-    load: () async => await gw.get('/api/v1/services') as List,
-    builder: (context, list, reload) {
-      if (list.isEmpty) {
+    load: () async {
+      // the web apps, and (for admins) the add-ons this server runs
+      final r = await Future.wait([gw.get('/api/v1/services'), if (gw.isAdmin) gw.get('/api/v1/addons').catchError((_) => <dynamic>[])]);
+      return [r[0], r.length > 1 ? r[1] : <dynamic>[]];
+    },
+    builder: (context, both, reload) {
+      final list = both[0] as List;
+      final addons = (both[1] as List).cast<Map>();
+      final running = addons.where((a) => a['installed'] == true).toList();
+      if (list.isEmpty && addons.isEmpty) {
         return ListView(
           children: const [
             Padding(
@@ -94,6 +102,21 @@ class AppsTab extends StatelessWidget {
         itemCount: items.length,
         itemBuilder: (context, i) => _AppTile(gw: gw, service: items[i]),
       );
+      Widget addonGrid() => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 128,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.02,
+        ),
+        itemCount: running.length + 1,
+        itemBuilder: (context, i) => i < running.length
+            ? AddonTile(gw: gw, addon: running[i], onBack: reload)
+            : _MoreAddons(gw: gw, available: addons.length - running.length, onBack: reload),
+      );
       Widget header(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
@@ -102,11 +125,54 @@ class AppsTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           if (family.isNotEmpty) ...[header('Watch, listen, read'), grid(family)],
+          if (addons.isNotEmpty) ...[header('Add-ons'), addonGrid()],
           if (tools.isNotEmpty) ...[header('Run the server'), grid(tools)],
         ],
       );
     },
   );
+}
+
+/// The last add-on tile: every add-on, including the ones the server could run.
+class _MoreAddons extends StatelessWidget {
+  final Gateway gw;
+  final int available;
+  final VoidCallback onBack;
+  const _MoreAddons({required this.gw, required this.available, required this.onBack});
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddonsScreen(gw: gw)));
+          onBack();
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: cs.outlineVariant, width: 1.5),
+                ),
+                child: Icon(Icons.add_rounded, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 10),
+              Text(available > 0 ? '$available more' : 'All add-ons', maxLines: 1, style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AppTile extends StatelessWidget {

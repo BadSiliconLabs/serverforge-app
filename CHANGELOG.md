@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- Apps has an Add-ons section: the add-ons the server runs, as tiles next to the web apps, and all of
+  them behind the last tile.
+- Add-on panels have tabs: the status and buttons; lists with what can be done to each item (a menu,
+  or a switch); a live console with a command line; and the add-on's settings, reviewed and applied
+  like any change to the server's config.
+- Minecraft, complete: who is online (make operator, kick, ban), the whitelist, operators and bans;
+  game rules as switches; time and weather; the world's backups (back up, restore, delete) and a new
+  world; the console; and every setting (type, version, mods or plugins, difficulty, PvP, memory...).
+
 ## 0.7.0
 
 - Server > Terminal: SSH into the server from anywhere the app works (admins). The app is a real SSH
