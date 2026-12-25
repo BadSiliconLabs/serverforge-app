@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0
+
+- Alerts on this phone (Account): a notification when something on the server needs you, checked every
+  15 minutes in the background with a read-only token that can only read the status and the alerts, and a
+  home-screen widget with the server at a glance.
+- Files (Server): the NAS shares, read-only: browse them, save a file on the phone.
+- Add-ons from Git (Apps > Add-ons > Add from Git): every file and the commit shown before anything is
+  installed; then its settings and "Turn it on", reviewed like any change.
+- Add-on settings run only that add-on when applied (not the whole server).
+- Add-on lists can offer downloads (Minecraft: a world backup to the phone); per-player game mode;
+  automatic backups, restarts and join messages in Minecraft's settings.
+- The rest of the new look: search results, the title sheet (the film series as posters), the container
+  log (errors and warnings coloured), the plugins.
+- Needs serverforge's gateway after 1.9.0.
+
 ## 0.8.0
 
 - Apps has an Add-ons section: the add-ons the server runs, as tiles next to the web apps, and all of
