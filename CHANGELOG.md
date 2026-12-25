@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Import a list (My list > the list icon): an IMDb or Letterboxd export, a Trakt export, or pasted titles,
   as wanted or just recorded; shows what was added and what was not (with the candidates).
@@ -9,7 +9,7 @@
 - Share a title from any app (IMDb, a browser, a message: "Share > Get with serverforge"): it is looked up
   (the title from the shared text or a TMDB link, the year named first) and got, or kept as known, with one
   tap. It waits until you are signed in.
-- Family accounts open Jellyfin signed in too (needs the gateway from 2026-12-25 03:30 or later).
+- Family accounts open Jellyfin signed in too (needs serverforge's gateway after 1.9.0).
 
 ## 0.3.0
 
