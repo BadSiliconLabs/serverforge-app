@@ -151,6 +151,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
         }
       }
       if ('${widget.service['name']}'.toLowerCase() == 'jellyfin') _signIn = await _jellyfinSignIn();
+      if ('${widget.service['name']}'.toLowerCase() == 'jellyseerr') await _seerrSignIn(url);
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(
@@ -192,6 +193,17 @@ class _WebAppScreenState extends State<WebAppScreen> {
           'localStorage.setItem("jellyfin_credentials",JSON.stringify({Servers:[s]}));})();';
     } on ApiError {
       return null; // its own login page shows
+    }
+  }
+
+  /// Jellyseerr signs in with the same Jellyfin account: the gateway hands over its session cookie.
+  Future<void> _seerrSignIn(Uri url) async {
+    try {
+      final r = await widget.gw.post('/api/v1/sessions/seerr') as Map;
+      final ck = r['cookie'] as Map;
+      await android.CookieManager.instance.setCookie('https://${url.host}', '${ck['name']}=${ck['value']}; Path=/; Secure; HttpOnly; SameSite=Lax');
+    } on ApiError {
+      // its own sign-in page shows
     }
   }
 

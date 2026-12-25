@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Jellyseerr opens signed in, with the same Jellyfin account (needs serverforge's gateway after 1.9.0).
+
 ## 0.4.0
 
 - Import a list (My list > the list icon): an IMDb or Letterboxd export, a Trakt export, or pasted titles,
