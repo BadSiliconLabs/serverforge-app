@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'container_screen.dart';
+import 'history.dart';
 
 String bytes(num? b) {
   if (b == null) return '–';
@@ -102,6 +103,15 @@ class OverviewTab extends StatelessWidget {
                         Expanded(child: Text('${containers.length - down.length} of ${plural(containers.length, 'app')} running', style: t.titleSmall)),
                         if (updates > 0) _Pill('${plural(updates, 'update')} ready', cs.primary),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HistoryScreen(gw: gw))),
+                      icon: const Icon(Icons.show_chart_rounded, size: 18),
+                      label: const Text('History'),
                     ),
                   ),
                 ],
