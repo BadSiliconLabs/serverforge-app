@@ -66,6 +66,9 @@ class _ServerTabState extends State<ServerTab> {
           builder: (context, d, reload) {
             final all = ((d['settings'] as List?) ?? []).cast<Map>();
             final shown = all.where((s) => _filter.isEmpty || '${s['key']} ${s['value']}'.toLowerCase().contains(_filter.toLowerCase())).toList();
+            final newKey = _filter.trim().toUpperCase();
+            final canAdd = RegExp(r'^[A-Z][A-Z0-9_]{1,63}$').hasMatch(newKey) && !all.any((s) => s['key'] == newKey) && !_changes.containsKey(newKey);
+            final added = _changes.keys.where((k) => !all.any((s) => s['key'] == k)).toList();
             return ListView(padding: const EdgeInsets.only(bottom: 96), children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -75,6 +78,21 @@ class _ServerTabState extends State<ServerTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Text('${d['path']} · tap a setting to change it; nothing changes until you approve the plan.', style: Theme.of(context).textTheme.bodySmall),
               ),
+              for (final k in added)
+                ListTile(
+                  dense: true,
+                  title: Text(k, style: const TextStyle(fontFamily: 'monospace')),
+                  subtitle: Text('new: ${RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(k) ? '•••' : _changes[k]}', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                  trailing: IconButton(icon: const Icon(Icons.undo), onPressed: () => setState(() => _changes.remove(k))),
+                  onTap: () => _edit({'key': k, 'value': '', 'secret': RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(k)}),
+                ),
+              if (canAdd)
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: Text('Add $newKey', style: const TextStyle(fontFamily: 'monospace')),
+                  subtitle: const Text('Not in the config yet (every setting is in config.example.env)'),
+                  onTap: () => _edit({'key': newKey, 'value': '', 'secret': RegExp(r'PASS|TOKEN|SECRET|KEY|HASH').hasMatch(newKey)}),
+                ),
               for (final s in shown)
                 ListTile(
                   dense: true,

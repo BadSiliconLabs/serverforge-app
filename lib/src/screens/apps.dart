@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+// Android's own CookieManager: the plugin's cookie API percent-encodes values and cannot set a Domain,
+// and Authelia's session values contain characters such as \$ and #. (Pinned version in pubspec.yaml.)
+// ignore: implementation_imports
+import 'package:webview_flutter_android/src/android_webkit.g.dart' as android;
 
 import '../api.dart';
 import '../ui.dart';
@@ -79,6 +83,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
   String? _error;
   int _progress = 0;
   final Map<String, List<int>?> _leaf = {};
+  final Set<String> _hosts = {}; // the hosts this view may show: the app's, and Authelia's
 
   @override
   void initState() {
@@ -88,12 +93,16 @@ class _WebAppScreenState extends State<WebAppScreen> {
 
   Future<void> _start() async {
     final url = Uri.parse('${widget.service['url']}');
+    _hosts.add(url.host);
     try {
       if (widget.service['auth'] == 'authelia') {
         try {
           final r = await widget.gw.post('/api/v1/sessions/authelia') as Map;
           final ck = r['cookie'] as Map;
-          await WebViewCookieManager().setCookie(WebViewCookie(name: '${ck['name']}', value: '${ck['value']}', domain: '${ck['domain']}'));
+          final domain = '${ck['domain']}';
+          _hosts.add('auth.$domain');
+          // for the whole domain, as Authelia sets it (replaces an earlier anonymous session)
+          await android.CookieManager.instance.setCookie('https://auth.$domain', '${ck['name']}=${ck['value']}; Domain=$domain; Path=/; Secure; HttpOnly; SameSite=Lax');
         } on ApiError catch (e) {
           if (e.code != 404) rethrow; // no single sign-on account: the app's own login shows
         }
@@ -103,27 +112,52 @@ class _WebAppScreenState extends State<WebAppScreen> {
         ..setNavigationDelegate(NavigationDelegate(
           onProgress: (p) => mounted ? setState(() => _progress = p) : null,
           onSslAuthError: _sslError,
+          onNavigationRequest: _navigation,
         ));
+      _c = c;
       await c.loadRequest(url);
-      if (mounted) setState(() => _c = c);
+      if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
     }
   }
 
-  Future<void> _sslError(SslAuthError err) async {
-    final data = err.certificate?.data;
-    final cur = await _c?.currentUrl();
-    final host = Uri.tryParse(cur ?? '')?.host ?? Uri.parse('${widget.service['url']}').host;
-    if (widget.gw.kf.caSha256 != null && data != null) {
-      final want = _leaf.containsKey(host) ? _leaf[host] : (_leaf[host] = await widget.gw.leafCertificate(host));
-      if (want != null && listEquals(want, data)) {
-        await err.proceed();
-        return;
+  /// Apps behind the proxy sometimes redirect to http:// (their own idea of the address): the server's
+  /// hosts are HTTPS only, so those go to https:// instead of failing (Android refuses cleartext).
+  NavigationDecision _navigation(NavigationRequest req) {
+    final u = Uri.tryParse(req.url);
+    if (u != null && u.scheme == 'http' && req.isMainFrame) {
+      final base = Uri.parse('${widget.service['url']}').host.split('.').skip(1).join('.');
+      if (u.host == base || u.host.endsWith('.$base')) {
+        _c?.loadRequest(u.replace(scheme: 'https', port: 443));
+        return NavigationDecision.prevent;
       }
     }
+    return NavigationDecision.navigate;
+  }
+
+  Future<void> _sslError(SslAuthError err) async {
+    final data = err.certificate?.data;
+    final cur = Uri.tryParse(await _c?.currentUrl() ?? '')?.host;
+    final hosts = {..._hosts, if (cur != null && cur.isNotEmpty) cur};
+    String why;
+    if (widget.gw.kf.caSha256 == null) {
+      why = 'its certificate is not valid';
+    } else if (data == null) {
+      why = 'the web view did not show its certificate';
+    } else {
+      // accepted only if it is exactly the certificate one of these hosts shows over the pinned connection
+      for (final h in hosts) {
+        final want = _leaf.containsKey(h) ? _leaf[h] : (_leaf[h] = await widget.gw.leafCertificate(h));
+        if (want != null && listEquals(want, data)) {
+          await err.proceed();
+          return;
+        }
+      }
+      why = 'its certificate is not one this server uses';
+    }
     await err.cancel();
-    if (mounted) setState(() => _error = 'The certificate of $host is not the one this server uses. Not opened.');
+    if (mounted) setState(() => _error = '${cur ?? hosts.first} was not opened: $why.');
   }
 
   @override
