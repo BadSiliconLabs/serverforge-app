@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -116,6 +120,11 @@ class AddonsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Add-ons')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => _addFromGit(context),
+      icon: const Icon(Icons.add_rounded),
+      label: const Text('Add from Git'),
+    ),
     body: Loader<List>(
       load: () async => await gw.get('/api/v1/addons') as List,
       builder: (context, list, reload) {
@@ -143,7 +152,7 @@ class AddonsScreen extends StatelessWidget {
         return RefreshIndicator(
           onRefresh: reload,
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.only(bottom: 96),
             children: [
               if (on.isNotEmpty) Section('Running here', [for (final a in on) tile(a as Map)]),
               if (off.isNotEmpty) Section('Available', [for (final a in off) tile(a as Map)]),
@@ -153,6 +162,51 @@ class AddonsScreen extends StatelessWidget {
       },
     ),
   );
+
+  Future<void> _addFromGit(BuildContext context) async {
+    final url = TextEditingController(), ref = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add an add-on from Git'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: url,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(labelText: 'Repository', hintText: 'https://github.com/someone/my-addon'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ref,
+              decoration: const InputDecoration(labelText: 'Branch or tag (optional)'),
+            ),
+            const SizedBox(height: 12),
+            const Text('You see every file before anything is installed.'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Look at it')),
+        ],
+      ),
+    );
+    if (go != true || !context.mounted) return;
+    final name = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => AddonPreviewScreen(gw: gw, url: url.text.trim(), ref: ref.text.trim()),
+      ),
+    );
+    if (name != null && context.mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AddonScreen(gw: gw, name: name),
+        ),
+      );
+    }
+  }
 }
 
 /// One add-on's panel, drawn from its addon.json: tabs of blocks (its status, groups of buttons, lists
@@ -198,6 +252,17 @@ class _AddonScreenState extends State<AddonScreen> {
     }
   }
 
+  Future<void> _uninstall() async {
+    final ok = await confirm(context, 'Remove ${_d?['title']}?', 'Its folder goes (a copy is kept in the server\'s backups).', 'Remove');
+    if (ok != true) return;
+    try {
+      await widget.gw.post('/api/v1/addons/${widget.name}/uninstall', {});
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    }
+  }
+
   Map? _spec(String id) => (_panel['actions'] as List? ?? []).cast<Map>().where((a) => a['id'] == id).firstOrNull;
   bool _fits(Map a) => a['when'] is! List || (a['when'] as List).contains(_state);
 
@@ -237,6 +302,38 @@ class _AddonScreenState extends State<AddonScreen> {
       if (mounted) setState(() => _busy = null);
       _changed.value++;
       Future<void>.delayed(const Duration(milliseconds: 700), () => _load(quiet: true));
+    }
+  }
+
+  /// Saves a file a list offers on the phone (the system's save dialog), streamed from the gateway.
+  Future<void> download(String act, String item) async {
+    try {
+      await widget.gw.get('/api/v1/addons/${widget.name}'); // a fresh token
+      final gw = widget.gw;
+      final uri = Uri.parse('${gw.kf.serverUrl}/api/v1/addons/${widget.name}/download/$act').replace(queryParameters: {'item': item});
+      final req = await gw.client.getUrl(uri);
+      req.headers.set('Authorization', 'Bearer ${gw.access}');
+      final res = await req.close();
+      if (res.statusCode != 200) {
+        await res.drain<void>();
+        throw ApiError(res.statusCode, 'The server did not send it (${res.statusCode})');
+      }
+      final data = res.map((c) => c is Uint8List ? c : Uint8List.fromList(c));
+      final Uri? saved;
+      if (FilePicker.supportsSaveFileFromStream) {
+        saved = await FilePicker.saveFileFromStream(fileName: item, data: data);
+      } else {
+        final b = BytesBuilder(copy: false);
+        await for (final c in data) {
+          b.add(c);
+        }
+        saved = await FilePicker.saveFile(fileName: item, bytes: b.takeBytes());
+      }
+      if (mounted && saved != null) toast(context, '$item saved');
+    } on SocketException catch (e) {
+      if (mounted) toast(context, 'Download failed: ${e.message}');
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
     }
   }
 
@@ -328,21 +425,44 @@ class _AddonScreenState extends State<AddonScreen> {
       );
     }
     if (d['installed'] != true) {
+      final settings = [
+        for (final t in _tabs)
+          for (final b in (t['blocks'] as List? ?? []).cast<Map>())
+            if (b['type'] == 'settings') b,
+      ];
       return Scaffold(
-        appBar: AppBar(title: Text('${d['title']}')),
+        appBar: AppBar(
+          title: Text('${d['title']}'),
+          actions: [
+            if (d['own'] == true)
+              PopupMenuButton<String>(
+                onSelected: (_) => _uninstall(),
+                itemBuilder: (_) => [const PopupMenuItem(value: 'remove', child: Text('Remove this add-on'))],
+              ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             _StatusCard(d: d, state: _state, color: _color),
             const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
+            if (d['source'] is Map)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
-                  '${d['title']} is not set up on this server yet. In Server, add ${d['name']} to MODULES (and its settings), '
-                  'then review and apply the change.\n\n${d['description'] ?? ''}',
+                  'From ${(d['source'] as Map)['url']} (commit ${'${(d['source'] as Map)['commit']}'.padRight(12).substring(0, 12)})',
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
               ),
+            _SettingsBlock(
+              host: this,
+              block: settings.isEmpty
+                  ? {'settings': []}
+                  : {
+                      'settings': [for (final b in settings) ...(b['settings'] as List? ?? [])],
+                      'note': 'Not set up yet. Choose its settings, then turn it on: you review what serverforge would do first.',
+                    },
+              turnOn: true,
             ),
           ],
         ),
@@ -623,11 +743,16 @@ class _ListBlockState extends State<_ListBlock> {
                                 value: '${it['state']}' == '${toggle['state_on'] ?? 'true'}',
                                 onChanged: h._busy != null ? null : (on) => h.run('${on ? toggle['on'] : toggle['off']}', item: '${it['id']}', quiet: true),
                               )
-                            : itemActs.where(h._fits).isEmpty
+                            : itemActs.where(h._fits).isEmpty && b['download'] == null
                             ? null
                             : PopupMenuButton<String>(
-                                onSelected: (id) => h.run(id, item: '${it['id']}'),
+                                onSelected: (id) => id == '_download' ? h.download('${b['download']}', '${it['id']}') : h.run(id, item: '${it['id']}'),
                                 itemBuilder: (_) => [
+                                  if (b['download'] != null)
+                                    const PopupMenuItem(
+                                      value: '_download',
+                                      child: Row(children: [Icon(Icons.download_rounded, size: 20), SizedBox(width: 12), Text('Download to this phone')]),
+                                    ),
                                   for (final a in itemActs.where(h._fits))
                                     PopupMenuItem(
                                       value: '${a['id']}',
@@ -726,31 +851,32 @@ class _ConsoleBlockState extends State<_ConsoleBlock> {
           ),
         ),
       ),
-      SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _c,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(hintText: 'A command, e.g. list or give alice diamond 3', prefixIcon: Icon(Icons.chevron_right_rounded)),
+      if (widget.block['action'] != null)
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _c,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                    decoration: const InputDecoration(hintText: 'A command, e.g. list or give alice diamond 3', prefixIcon: Icon(Icons.chevron_right_rounded)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _sending ? null : _send,
-                icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
-              ),
-            ],
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _sending ? null : _send,
+                  icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
     ],
   );
 }
@@ -759,7 +885,8 @@ class _ConsoleBlockState extends State<_ConsoleBlock> {
 class _SettingsBlock extends StatefulWidget {
   final _AddonScreenState host;
   final Map block;
-  const _SettingsBlock({required this.host, required this.block});
+  final bool turnOn; // not set up yet: the button adds it to MODULES too
+  const _SettingsBlock({required this.host, required this.block, this.turnOn = false});
   @override
   State<_SettingsBlock> createState() => _SettingsBlockState();
 }
@@ -851,19 +978,25 @@ class _SettingsBlockState extends State<_SettingsBlock> {
           child: Column(children: [for (final s in settings) _row(s, cs)]),
         ),
         const SizedBox(height: 16),
-        if (_changes.isNotEmpty)
+        if (_changes.isNotEmpty || widget.turnOn)
           GlowButton(
             onPressed: () async {
+              final name = widget.host.widget.name;
+              final changes = Map.of(_changes);
+              if (widget.turnOn) {
+                final mods = (_now?['MODULES'] ?? '').split(',').map((m) => m.trim()).where((m) => m.isNotEmpty).toList();
+                if (!mods.contains(name)) changes['MODULES'] = [...mods, name].join(',');
+              }
               await Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => PlanScreen(gw: widget.host.widget.gw, changes: Map.of(_changes), modules: [widget.host.widget.name]),
+                  builder: (_) => PlanScreen(gw: widget.host.widget.gw, changes: changes, modules: [name]),
                 ),
               );
               _changes.clear();
               await _load();
               widget.host._load(quiet: true);
             },
-            child: Text('Review ${plural(_changes.length, 'change')}'),
+            child: Text(widget.turnOn ? 'Turn on ${widget.host._d?['title'] ?? widget.host.widget.name}' : 'Review ${plural(_changes.length, 'change')}'),
           ),
       ],
     );
@@ -970,4 +1103,150 @@ class _TextScreen extends StatelessWidget {
       child: SelectableText(text.isEmpty ? '(nothing)' : text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.35)),
     ),
   );
+}
+
+/// What an add-on from Git would install: where from, which commit, and every file to read. Installing
+/// needs this preview (the gateway installs exactly these files) and a yes.
+class AddonPreviewScreen extends StatefulWidget {
+  final Gateway gw;
+  final String url, ref;
+  const AddonPreviewScreen({super.key, required this.gw, required this.url, required this.ref});
+  @override
+  State<AddonPreviewScreen> createState() => _AddonPreviewScreenState();
+}
+
+class _AddonPreviewScreenState extends State<AddonPreviewScreen> {
+  Map? _p;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.gw
+        .post('/api/v1/addons/preview', {'url': widget.url, if (widget.ref.isNotEmpty) 'ref': widget.ref})
+        .then((r) => mounted ? setState(() => _p = r as Map) : null)
+        .catchError((Object e) => mounted ? setState(() => _error = errText(e)) : null);
+  }
+
+  Future<void> _install() async {
+    final p = _p!;
+    final ok = await confirm(
+      context,
+      'Install ${p['title']}?',
+      'Its module and actions run as root on your server. Install it only if you trust where it comes from and read what it does.\n\n'
+          '${p['url']}\ncommit ${'${p['commit']}'.substring(0, 12)}',
+      'Install',
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await widget.gw.post('/api/v1/addons/install', {'token': p['token']});
+      if (mounted) Navigator.pop(context, '${p['name']}');
+    } catch (e) {
+      if (mounted) {
+        toast(context, errText(e));
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final p = _p;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Before you install')),
+      body: _error != null
+          ? EmptyState(icon: Icons.cloud_off_rounded, text: _error!)
+          : p == null
+          ? const Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 14), Text('Fetching it…')]),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+              children: [
+                Row(
+                  children: [
+                    Bubble(addonIcon(p['icon']), addonColor(p['color']), size: 56),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${p['title']}', style: Forge.head(22, weight: FontWeight.w700)),
+                          Text(
+                            '${p['name']}${'${p['version']}'.isNotEmpty ? ' · ${p['version']}' : ''}${p['replaces'] == true ? ' · replaces the one installed' : ''}',
+                            style: TextStyle(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if ('${p['description']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('${p['description']}')),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Forge.bad.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: Forge.bad),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'This is code from outside. Once it is set up, its module and its buttons run as root on your server. '
+                          'Read module.sh and the actions below.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Section('Where from', [
+                  ListTile(dense: true, title: const Text('Repository'), subtitle: SelectableText('${p['url']}')),
+                  ListTile(
+                    dense: true,
+                    title: const Text('Commit'),
+                    subtitle: SelectableText('${p['commit']}', style: mono),
+                  ),
+                ]),
+                Section('${(p['files'] as List).length} files', [
+                  for (final f in (p['files'] as List).cast<Map>())
+                    ExpansionTile(
+                      shape: const Border(),
+                      initiallyExpanded: f['path'] == 'module.sh',
+                      leading: Icon(f['executable'] == true ? Icons.terminal_rounded : Icons.description_outlined, size: 20),
+                      title: Text('${f['path']}', style: mono.copyWith(fontSize: 13)),
+                      subtitle: Text('${f['size']} bytes${f['executable'] == true ? ' · runs' : ''}'),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: const Color(0xFF0E0C10), borderRadius: BorderRadius.circular(12)),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SelectableText(
+                              f['text'] == null ? '(not text, or too big to show)' : '${f['text']}',
+                              style: mono.copyWith(fontSize: 11.5, color: const Color(0xFFE8E2EA), height: 1.35),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                GlowButton(onPressed: _busy ? null : _install, child: Text(_busy ? 'Installing…' : 'Install ${p['title']}')),
+                const SizedBox(height: 8),
+                Text(
+                  'Installing does not start it: you choose its settings and turn it on next.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                ),
+              ],
+            ),
+    );
+  }
 }
