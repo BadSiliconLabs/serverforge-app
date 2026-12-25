@@ -8,7 +8,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../about.dart';
 import '../app_state.dart';
 import '../store.dart';
+import '../theme.dart';
 import '../ui.dart';
+import '../widgets.dart';
 import 'login.dart';
 
 /// The servers on this phone. Tap one to open it; add one with its keyfile (QR code or file).
@@ -142,54 +144,111 @@ class _ServersScreenState extends State<ServersScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? toast(context, notice) : null);
     }
     final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Your servers'),
-        actions: [IconButton(icon: const Icon(Icons.info_outline), tooltip: 'About', onPressed: () => showAbout(context))],
+        actions: [IconButton(icon: const Icon(Icons.info_outline_rounded), tooltip: 'About', onPressed: () => showAbout(context))],
       ),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _addSheet, icon: const Icon(Icons.add), label: const Text('Add server')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _addSheet, icon: const Icon(Icons.add_rounded), label: const Text('Add server')),
       body: !app.loaded
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
               children: [
+                const Align(alignment: Alignment.centerLeft, child: AnvilMark(width: 84)),
+                const SizedBox(height: 14),
+                Text('serverforge', style: Forge.head(34, weight: FontWeight.w700, spacing: -1)),
+                const SizedBox(height: 4),
+                Text(app.servers.isEmpty ? 'Your home server, in your pocket.' : 'Your servers', style: t.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 28),
                 if (app.servers.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-                    child: Column(
-                      children: [
-                        Icon(Icons.dns_outlined, size: 56, color: cs.primary),
-                        const SizedBox(height: 16),
-                        Text('No servers yet', style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Signing in takes three things: your username and password, and a keyfile the server '
-                          'made for this phone. Add the server with that keyfile.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Bubble(Icons.key_rounded, Forge.ember, size: 48),
+                          const SizedBox(height: 14),
+                          Text('No servers yet', style: t.titleLarge),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Signing in takes three things: your username and password, and a keyfile the server '
+                            'made for this phone. Add the server with that keyfile.',
+                            style: TextStyle(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 for (final s in app.servers)
-                  ListTile(
-                    leading: CircleAvatar(child: Text(s.kf.serverName.isEmpty ? '?' : s.kf.serverName[0].toUpperCase())),
-                    title: Text(s.kf.serverName),
-                    subtitle: Text('${s.kf.user} · ${Uri.parse(s.kf.serverUrl).host}'),
-                    trailing: _opening == s.kf.key
-                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                        : PopupMenuButton<String>(
-                            onSelected: (_) => _confirmRemove(s),
-                            itemBuilder: (_) => [const PopupMenuItem(value: 'remove', child: Text('Remove from this phone'))],
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Material(
+                      color: cs.surfaceContainer,
+                      borderRadius: BorderRadius.circular(20),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _opening == null ? () => _open(s) : null,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: Forge.glow,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [BoxShadow(color: Forge.ember.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4))],
+                                ),
+                                child: Text(
+                                  s.kf.serverName.isEmpty ? '?' : s.kf.serverName[0].toUpperCase(),
+                                  style: Forge.head(22, weight: FontWeight.w700, color: const Color(0xFF1A0E05)),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(s.kf.serverName, style: t.titleMedium),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${s.kf.user} · ${Uri.parse(s.kf.serverUrl).host}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _opening == s.kf.key
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(12),
+                                      child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                                    )
+                                  : PopupMenuButton<String>(
+                                      onSelected: (_) => _confirmRemove(s),
+                                      itemBuilder: (_) => [const PopupMenuItem(value: 'remove', child: Text('Remove from this phone'))],
+                                    ),
+                            ],
                           ),
-                    onTap: _opening == null ? () => _open(s) : null,
+                        ),
+                      ),
+                    ),
                   ),
-                if (app.servers.isNotEmpty) const Divider(),
-                SwitchListTile(
-                  secondary: const Icon(Icons.fingerprint),
-                  title: const Text('Lock the app'),
-                  subtitle: const Text('Fingerprint or screen lock each time it opens'),
-                  value: _lock,
-                  onChanged: _toggleLock,
+                const SizedBox(height: 12),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: SwitchListTile(
+                    secondary: const Icon(Icons.fingerprint_rounded),
+                    title: const Text('Lock the app'),
+                    subtitle: const Text('Fingerprint or screen lock each time it opens'),
+                    value: _lock,
+                    onChanged: _toggleLock,
+                  ),
                 ),
               ],
             ),

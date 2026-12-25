@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import '../ui.dart';
+import '../widgets.dart';
 import 'container_screen.dart';
 
 String bytes(num? b) {
@@ -34,6 +36,7 @@ class OverviewTab extends StatelessWidget {
     load: () async => await gw.get('/api/v1/status') as Map,
     builder: (context, s, reload) {
       final cs = Theme.of(context).colorScheme;
+      final t = Theme.of(context).textTheme;
       final live = (s['live'] as Map?) ?? const {};
       final problems = (((s['health'] as Map?)?['problems'] as List?) ?? const []).map((e) => '$e').toList();
       final containers = ((s['containers'] as List?) ?? const []).cast<Map>();
@@ -47,98 +50,117 @@ class OverviewTab extends StatelessWidget {
       final memUsed = (memTotal ?? 0) - ((live['mem_available'] as num?) ?? 0);
       final diskUsed = (diskTotal ?? 0) - ((live['disk_free'] as num?) ?? 0);
       final ok = problems.isEmpty && down.isEmpty;
+      void open(Map c) => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ContainerScreen(gw: gw, container: c),
+        ),
+      );
 
       return ListView(
-        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          Card.filled(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            color: ok ? cs.surfaceContainerHigh : cs.errorContainer,
-            child: ListTile(
-              leading: Icon(ok ? Icons.check_circle : Icons.error, color: ok ? cs.primary : cs.error),
-              title: Text(ok ? 'All good' : plural(problems.length + down.length, 'problem')),
-              subtitle: Text(
-                ok ? [s['os'], if (live['uptime'] != null) 'up ${uptime(live['uptime'] as num)}'].whereType<Object>().join(' · ') : problems.join('\n'),
+          _Hero(
+            ok: ok,
+            title: ok ? 'All good' : plural(problems.length + down.length, 'problem'),
+            lines: ok
+                ? [if (s['os'] != null) '${s['os']}', if (live['uptime'] != null) 'up ${uptime(live['uptime'] as num)}']
+                : [...problems, for (final c in down) '${c['name']}: ${c['status']}'],
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 20, 8, 16),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Ring(
+                        value: load == null ? 0 : _frac(load[0], cores),
+                        center: load == null ? '–' : '${(load[0] / cores * 100).round()}%',
+                        label: 'CPU',
+                        sub: '${cores.toInt()} cores',
+                      ),
+                      Ring(value: _frac(memUsed, memTotal), center: '${(_frac(memUsed, memTotal) * 100).round()}%', label: 'Memory', sub: bytes(memUsed)),
+                      Ring(
+                        value: _frac(diskUsed, diskTotal),
+                        center: '${(_frac(diskUsed, diskTotal) * 100).round()}%',
+                        label: 'Disk',
+                        sub: '${bytes(live['disk_free'] as num?)} free',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
+                    child: Row(
+                      children: [
+                        Icon(Icons.view_in_ar_rounded, color: down.isEmpty ? Forge.ok : Forge.bad, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('${containers.length - down.length} of ${plural(containers.length, 'app')} running', style: t.titleSmall)),
+                        if (updates > 0) _Pill('${plural(updates, 'update')} ready', cs.primary),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: GridView.count(
-              crossAxisCount: MediaQuery.sizeOf(context).width > 700 ? 4 : 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.75,
-              children: [
-                _Tile(
-                  'CPU load',
-                  load == null ? '–' : '${(load[0] / cores * 100).round()}%',
-                  '${cores.toInt()} cores',
-                  load == null ? 0 : _frac(load[0], cores),
+          if (steps.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                leading: Bubble(Icons.checklist_rounded, Forge.emberDeep, size: 40),
+                title: Text('${plural(steps.length, 'module')} left something for you', style: t.titleSmall),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(steps.join(' · '), style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ),
-                _Tile('Memory', bytes(memUsed), 'of ${bytes(memTotal)}', _frac(memUsed, memTotal)),
-                _Tile('Disk', '${bytes(diskUsed)} used', '${bytes(live['disk_free'] as num?)} free', _frac(diskUsed, diskTotal)),
-                _Tile(
-                  'Apps',
-                  '${containers.length - down.length} of ${containers.length}',
-                  updates > 0 ? '${plural(updates, 'update')} ready' : 'running',
-                  _frac(containers.length - down.length, containers.length),
-                  fullIsGood: true,
-                ),
-              ],
-            ),
-          ),
-          if (down.isNotEmpty)
-            Section('Not running right', [
-              for (final c in down)
-                ListTile(
-                  dense: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ContainerScreen(gw: gw, container: c),
-                    ),
-                  ),
-                  leading: Icon(Icons.warning_amber, color: cs.error),
-                  title: Text('${c['name']}'),
-                  subtitle: Text('${c['status']}'),
-                ),
-            ]),
-          if (steps.isNotEmpty)
-            Section('Manual steps', [
-              ListTile(
-                dense: true,
-                title: Text('${plural(steps.length, 'module')} left something for you to do'),
-                subtitle: Text(steps.join(', ')),
-                trailing: const Icon(Icons.info_outline),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () => showModalBottomSheet<void>(
                   context: context,
-                  showDragHandle: true,
                   builder: (_) => const Padding(
                     padding: EdgeInsets.fromLTRB(24, 0, 24, 32),
                     child: Text('The steps are filled in with this server\'s addresses and users. Read them on the server:\n\nsudo ./setup.sh --steps'),
                   ),
                 ),
               ),
-            ]),
-          Card.outlined(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            clipBehavior: Clip.antiAlias,
-            child: ExpansionTile(
-              shape: const Border(),
-              title: Text('All apps (${containers.length})'),
-              subtitle: s['last_run'] == null ? null : Text('serverforge last ran ${s['last_run']}'),
+            ),
+          ],
+          const SizedBox(height: 22),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Row(
               children: [
-                for (final c in containers)
+                Text('Apps', style: t.titleMedium),
+                const Spacer(),
+                if (s['last_run'] != null) Text('serverforge ran ${s['last_run']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final c in [...down, ...containers.where((c) => !broken(c))])
                   ListTile(
                     dense: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ContainerScreen(gw: gw, container: c),
+                    leading: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: broken(c) ? Forge.bad : Forge.ok,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: (broken(c) ? Forge.bad : Forge.ok).withValues(alpha: 0.5), blurRadius: 6)],
                       ),
                     ),
-                    leading: Icon(Icons.circle, size: 10, color: broken(c) ? cs.error : cs.primary),
-                    title: Text('${c['name']}'),
-                    subtitle: Text([c['version'] ?? c['image'], c['status'], if (c['update_ready'] == true) 'update ready'].whereType<Object>().join(' · ')),
+                    title: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text([c['version'] ?? c['image'], c['status']].whereType<Object>().join(' · ')),
+                    trailing: c['update_ready'] == true ? _Pill('update', cs.primary) : const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => open(c),
                   ),
               ],
             ),
@@ -149,38 +171,84 @@ class OverviewTab extends StatelessWidget {
   );
 }
 
-class _Tile extends StatelessWidget {
-  final String label, value, sub;
-  final double frac;
-  final bool fullIsGood; // a full bar is fine for "apps running", a warning for memory or disk
-  const _Tile(this.label, this.value, this.sub, this.frac, {this.fullIsGood = false});
+/// The state of the server at a glance: an ember glow when all is well, red when it is not.
+class _Hero extends StatelessWidget {
+  final bool ok;
+  final String title;
+  final List<String> lines;
+  const _Hero({required this.ok, required this.title, required this.lines});
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return Card.outlined(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: t.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value, style: t.titleLarge),
-            ),
-            Text(
-              sub,
-              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            LinearProgressIndicator(value: frac, minHeight: 4, borderRadius: BorderRadius.circular(2), color: !fullIsGood && frac > 0.9 ? cs.error : null),
-          ],
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = ok ? Forge.ember : Forge.bad;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? [Color.lerp(cs.surfaceContainerHigh, accent, 0.28)!, cs.surfaceContainer]
+              : [Color.lerp(Colors.white, accent, 0.22)!, cs.surfaceContainerLowest],
         ),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -14,
+            top: 16,
+            child: Opacity(opacity: dark ? 0.16 : 0.24, child: const AnvilMark(width: 120)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: ok ? Forge.ok : Forge.bad,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: (ok ? Forge.ok : Forge.bad).withValues(alpha: 0.6), blurRadius: 10)],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      ok ? 'HEALTHY' : 'NEEDS ATTENTION',
+                      style: Forge.head(12, weight: FontWeight.w700, spacing: 1.6, color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(title, style: Forge.head(32, weight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                for (final l in lines.take(6)) Text(l, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _Pill extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _Pill(this.text, this.color);
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(99)),
+    child: Text(
+      text,
+      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+    ),
+  );
 }

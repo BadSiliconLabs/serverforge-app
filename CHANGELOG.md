@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
+- A new look: warm charcoal (or warm paper in light mode), an ember accent from the anvil, and Space
+  Grotesk headings. The servers list and sign-in screen carry the anvil.
+- Overview: a status card that says at a glance whether all is well, gauges for CPU, memory and disk,
+  and the apps with glowing status dots, broken ones first.
+- My list is a poster grid with each title's status on its poster; long-press a poster for its actions.
+- Apps are coloured tiles in two groups, "Watch, listen, read" and "Run the server".
+- Account and Server: a profile header, grouped cards, and clearer actions.
 - Overview: tap a container for its last log lines (newest at the bottom, times shortened) and a restart
   (admins; needs serverforge's gateway after 1.9.0).
 

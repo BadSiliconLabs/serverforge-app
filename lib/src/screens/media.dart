@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../dates.dart';
+import '../theme.dart';
 import '../titles.dart';
 import '../ui.dart';
 import 'import_list.dart';
@@ -50,37 +51,6 @@ class _MediaTabState extends State<MediaTab> with SingleTickerProviderStateMixin
 
 /// The status (coloured), the year, and the catalog's note (which already says who asked when the
 /// request came from Jellyseerr).
-Widget _listLine(BuildContext context, Map x) {
-  final cs = Theme.of(context).colorScheme;
-  final st = '${x['shown'] ?? x['status'] ?? ''}';
-  final color = switch (st) {
-    'have' => Colors.green.shade700,
-    'pending' || 'added' || 'wanted' => cs.primary,
-    'not found' || 'error' => cs.error,
-    _ => cs.onSurfaceVariant,
-  };
-  final note = x['note'] as String?;
-  final by = x['requested_by'] as String?;
-  final d = releaseDate(x);
-  final rest = [
-    if (d != null && isUpcoming(x)) outOn(d) else if (x['year'] != null) '${x['year']}',
-    if (note != null && note.isNotEmpty) note else if (by != null) 'asked by $by',
-  ].join(' · ');
-  return Text.rich(
-    TextSpan(
-      children: [
-        TextSpan(
-          text: statusText[st] ?? st,
-          style: TextStyle(color: color, fontWeight: FontWeight.w600),
-        ),
-        if (rest.isNotEmpty) TextSpan(text: ' · $rest'),
-      ],
-    ),
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-  );
-}
-
 class _Find extends StatefulWidget {
   final Gateway gw;
   const _Find({required this.gw});
@@ -216,6 +186,41 @@ class _MyListState extends State<_MyList> {
   String? _filter;
   Key _k = UniqueKey();
 
+  Future<void> _menu(Map x) async {
+    final st = x['status'] as String? ?? '';
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(titleYear(x), style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
+            ),
+            if (['known', 'unavailable', 'not found', 'error'].contains(st))
+              ListTile(leading: const Icon(Icons.download_rounded), title: const Text('Get it'), onTap: () => Navigator.pop(context, 'get')),
+            if (['pending', 'added'].contains(st))
+              ListTile(leading: const Icon(Icons.bookmark_rounded), title: const Text('Don\'t download'), onTap: () => Navigator.pop(context, 'know')),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded),
+              title: const Text('Remove from the list'),
+              onTap: () => Navigator.pop(context, 'forget'),
+            ),
+          ],
+        ),
+      ),
+    );
+    switch (v) {
+      case 'get':
+        await _act(x, '', {'status': 'wanted'}, 'wanted');
+      case 'know':
+        await _act(x, '', {'status': 'known'}, 'kept as known, not downloaded');
+      case 'forget':
+        await _act(x, '/forget', {}, 'removed');
+    }
+  }
+
   Future<void> _act(Map x, String path, Map body, String done) async {
     try {
       await widget.gw.post('/api/v1/media/titles/${x['id']}$path', body);
@@ -279,30 +284,21 @@ class _MyListState extends State<_MyList> {
                       ? 'Nothing on your list yet. Find a title and get it.'
                       : 'Nothing ${(statusText[_filter] ?? _filter!).toLowerCase()} right now.',
                 )
-              : ListView.separated(
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 160,
+                    childAspectRatio: 0.52,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 14,
+                  ),
                   itemCount: items.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final x = items[i] as Map;
-                    final st = x['status'] as String? ?? '';
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      leading: poster(x['poster'] as String?, w: 40),
-                      title: Text('${x['title'] ?? x['query']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: _listLine(context, x),
+                    return _PosterCard(
+                      x: x,
                       onTap: () => showTitleSheet(context, widget.gw, x, act: (path, body, done) => _act(x, path, body, done)),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (v) => switch (v) {
-                          'get' => _act(x, '', {'status': 'wanted'}, 'wanted'),
-                          'know' => _act(x, '', {'status': 'known'}, 'kept as known, not downloaded'),
-                          _ => _act(x, '/forget', {}, 'removed'),
-                        },
-                        itemBuilder: (_) => [
-                          if (['known', 'unavailable', 'not found', 'error'].contains(st)) const PopupMenuItem(value: 'get', child: Text('Get it')),
-                          if (['pending', 'added'].contains(st)) const PopupMenuItem(value: 'know', child: Text('Don\'t download')),
-                          const PopupMenuItem(value: 'forget', child: Text('Remove from the list')),
-                        ],
-                      ),
+                      onMenu: () => _menu(x),
                     );
                   },
                 ),
@@ -451,6 +447,109 @@ class _FranchiseState extends State<_Franchise> with AutomaticKeepAliveClientMix
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A title on the list: the poster with its status on it, the name and one line below.
+class _PosterCard extends StatelessWidget {
+  final Map x;
+  final VoidCallback onTap, onMenu;
+  const _PosterCard({required this.x, required this.onTap, required this.onMenu});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final st = '${x['shown'] ?? x['status'] ?? ''}';
+    final color = switch (st) {
+      'have' => Forge.ok,
+      'pending' || 'added' || 'wanted' => Forge.ember,
+      'upcoming' => const Color(0xFF8E5CF6),
+      'not found' || 'error' => Forge.bad,
+      _ => cs.outline,
+    };
+    final d = releaseDate(x);
+    final line = d != null && isUpcoming(x)
+        ? outOn(d)
+        : (x['year'] != null ? '${x['year']}' : (x['requested_by'] != null ? 'asked by ${x['requested_by']}' : ''));
+    final url = x['poster'] as String?;
+    Widget blank() => Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [cs.surfaceContainerHighest, cs.surfaceContainer], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+      ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(10),
+      child: Text(
+        '${x['title'] ?? x['query']}',
+        textAlign: TextAlign.center,
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        style: Forge.head(14, color: cs.onSurfaceVariant),
+      ),
+    );
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onMenu,
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 2 / 3,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  url == null ? blank() : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => blank()),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [Color(0x00000000), Color(0x99000000)], begin: Alignment(0, 0.3), end: Alignment.bottomCenter),
+                    ),
+                  ),
+                  if (st.isNotEmpty)
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(7, 4, 9, 4),
+                        decoration: BoxDecoration(color: const Color(0xB3000000), borderRadius: BorderRadius.circular(99)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                boxShadow: [BoxShadow(color: color.withValues(alpha: 0.8), blurRadius: 6)],
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              statusLabel(st),
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('${x['title'] ?? x['query']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+          if (line.isNotEmpty)
+            Text(
+              line,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+        ],
+      ),
     );
   }
 }

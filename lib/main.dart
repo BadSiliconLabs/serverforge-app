@@ -6,6 +6,7 @@ import 'src/app_state.dart';
 import 'src/screens/home.dart';
 import 'src/screens/servers.dart';
 import 'src/store.dart';
+import 'src/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,20 +17,14 @@ class ServerforgeApp extends StatelessWidget {
   final AppState state;
   const ServerforgeApp({super.key, required this.state});
 
-  ThemeData _theme(Brightness b) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE8833A), brightness: b),
-    useMaterial3: true,
-    listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16)),
-  );
-
   @override
   Widget build(BuildContext context) => AppScope(
     state: state,
     child: MaterialApp(
       title: 'serverforge',
       debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: Forge.theme(Brightness.light),
+      darkTheme: Forge.theme(Brightness.dark),
       home: const _Gate(),
     ),
   );

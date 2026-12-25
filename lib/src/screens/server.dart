@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import '../widgets.dart';
 import 'plugins.dart';
 
 /// The settings that steer each risky module (a change to one makes that module's warning show).
@@ -122,16 +123,19 @@ class _ServerTabState extends State<ServerTab> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 96),
             children: [
-              ListTile(
-                leading: const Icon(Icons.extension_outlined),
-                title: const Text('Plugins'),
-                subtitle: const Text('Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PluginsScreen(gw: widget.gw))),
+              Card(
+                margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                clipBehavior: Clip.antiAlias,
+                child: NavTile(
+                  icon: Icons.extension_rounded,
+                  color: const Color(0xFF8E5CF6),
+                  title: 'Plugins',
+                  subtitle: 'Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PluginsScreen(gw: widget.gw))),
+                ),
               ),
-              const Divider(height: 1),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: SearchBar(hintText: 'Find or add a setting', leading: const Icon(Icons.search), onChanged: (v) => setState(() => _filter = v)),
               ),
               if (_changes.isNotEmpty)
@@ -146,13 +150,15 @@ class _ServerTabState extends State<ServerTab> {
                   subtitle: const Text('Not in the config yet. Every setting is described in config.example.env.'),
                   onTap: () => _edit(newKey, secret: isSecretKey(newKey)),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text('${d['path']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-              for (final s in shown)
-                if (!_changes.containsKey(s['key'])) row('${s['key']}', secret: s['secret'] == true, value: '${s['value']}'),
-              if (shown.isEmpty && !canAdd && !_changes.keys.any((k) => k.contains(newKey))) const ListTile(title: Text('No setting matches')),
+              Section('Settings', [
+                for (final s in shown)
+                  if (!_changes.containsKey(s['key'])) row('${s['key']}', secret: s['secret'] == true, value: '${s['value']}'),
+                if (shown.isEmpty && !canAdd && !_changes.keys.any((k) => k.contains(newKey))) const ListTile(title: Text('No setting matches')),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text('${d['path']}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+                ),
+              ]),
             ],
           );
         },

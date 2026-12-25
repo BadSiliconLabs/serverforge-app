@@ -96,8 +96,16 @@ class EmptyState extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 40, color: cs.outline),
-                  const SizedBox(height: 12),
+                  Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [cs.primary.withValues(alpha: 0.22), cs.primary.withValues(alpha: 0.0)]),
+                    ),
+                    child: Icon(icon, size: 38, color: cs.primary),
+                  ),
+                  const SizedBox(height: 14),
                   Text(
                     text,
                     textAlign: TextAlign.center,
@@ -121,7 +129,7 @@ class Section extends StatelessWidget {
   final Widget? trailing;
   const Section(this.title, this.children, {super.key, this.trailing});
   @override
-  Widget build(BuildContext context) => Card.outlined(
+  Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
     clipBehavior: Clip.antiAlias,
     child: Padding(
@@ -133,7 +141,13 @@ class Section extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
             child: Row(
               children: [
-                Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+                Expanded(
+                  child: Text(
+                    title.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+                  ),
+                ),
                 ?trailing,
               ],
             ),

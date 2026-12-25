@@ -19,3 +19,8 @@ documentation and on the app's About screen, in the form:
 
 A modified version must not claim to be the original serverforge app, and must be marked as changed
 (GNU AGPL section 5(a)).
+
+Third-party assets
+------------------
+assets/fonts/SpaceGrotesk.ttf: Space Grotesk, Copyright 2020 The Space Grotesk Project Authors,
+licensed under the SIL Open Font License 1.1 (assets/fonts/OFL.txt).

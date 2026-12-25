@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../about.dart';
 import '../api.dart';
 import '../app_state.dart';
+import '../theme.dart';
 import '../ui.dart';
+import '../widgets.dart';
 
 String _date(num? t) {
   if (t == null) return 'never';
@@ -20,44 +22,120 @@ class AccountTab extends StatelessWidget {
     load: () async => await gw.get('/api/v1/me') as Map,
     builder: (context, me, reload) {
       final devices = ((me['devices'] as List?) ?? []).cast<Map>();
+      final cs = Theme.of(context).colorScheme;
+      final name = '${me['user']}';
+      final admin = me['role'] == 'admin';
       return ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
-            title: Text('${me['user']}'),
-            subtitle: Text('${me['role'] == 'admin' ? 'Admin' : 'Family'} · on this phone as "${me['device']}"'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: Forge.glow,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Forge.ember.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 6))],
+                  ),
+                  child: Text(
+                    name.isEmpty ? '?' : name[0].toUpperCase(),
+                    style: Forge.head(30, weight: FontWeight.w700, color: const Color(0xFF1A0E05)),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: Forge.head(26, weight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(99)),
+                            child: Text(
+                              admin ? 'Admin' : 'Family',
+                              style: TextStyle(color: cs.onPrimaryContainer, fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'on "${me['device']}"',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           Section('Your devices', [
             for (final d in devices)
               ListTile(
                 dense: true,
-                leading: Icon(d['revoked'] != null ? Icons.block : Icons.smartphone),
+                leading: Icon(d['revoked'] != null ? Icons.block_rounded : Icons.smartphone_rounded, color: d['name'] == me['device'] ? cs.primary : null),
                 title: Text('${d['name']}${d['name'] == me['device'] ? ' (this one)' : ''}'),
                 subtitle: Text(d['revoked'] != null ? 'revoked' : 'last seen ${_date(d['last_seen'] as num?)}'),
               ),
-            const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: Text('Lost a phone? On the server: sudo sf-gateway device revoke USER DEVICE')),
-          ]),
-          if (gw.isAdmin)
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('Activity'),
-              subtitle: const Text('Sign-ins, requests and changes'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _AuditScreen(gw: gw))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text('Lost a phone? On the server: sudo sf-gateway device revoke USER DEVICE', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
             ),
-          ListTile(
-            leading: const Icon(Icons.password),
-            title: const Text('Change password'),
-            subtitle: const Text('Your other devices are signed out'),
-            onTap: () => _changePassword(context, gw),
+          ]),
+          Card(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                if (gw.isAdmin)
+                  NavTile(
+                    icon: Icons.history_rounded,
+                    color: const Color(0xFF6366F1),
+                    title: 'Activity',
+                    subtitle: 'Sign-ins, requests and changes',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _AuditScreen(gw: gw))),
+                  ),
+                NavTile(
+                  icon: Icons.password_rounded,
+                  color: const Color(0xFF14B8A6),
+                  title: 'Change password',
+                  subtitle: 'Your other devices are signed out',
+                  onTap: () => _changePassword(context, gw),
+                ),
+                NavTile(icon: Icons.info_outline_rounded, color: const Color(0xFF64748B), title: 'About', onTap: () => showAbout(context)),
+              ],
+            ),
           ),
-          ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), onTap: () => showAbout(context)),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Sign out'),
-            subtitle: const Text('The password is needed again'),
-            onTap: () => AppScope.of(context).signOut(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cs.error,
+                side: BorderSide(color: cs.error.withValues(alpha: 0.5)),
+                minimumSize: const Size.fromHeight(52),
+              ),
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Sign out'),
+              onPressed: () => AppScope.of(context).signOut(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'The password is needed again',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            ),
           ),
         ],
       );
@@ -84,7 +162,7 @@ Future<void> _changePassword(BuildContext context, Gateway gw) async {
           }
         }
 
-        InputDecoration deco(String label) => InputDecoration(labelText: label, border: const OutlineInputBorder());
+        InputDecoration deco(String label) => InputDecoration(labelText: label);
         return AlertDialog(
           title: const Text('Change password'),
           content: Column(

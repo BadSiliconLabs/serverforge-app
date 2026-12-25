@@ -10,7 +10,9 @@ import 'package:webview_flutter_android/webview_flutter_android.dart' show Andro
 import 'package:webview_flutter_android/src/android_webkit.g.dart' as android;
 
 import '../api.dart';
+import '../theme.dart';
 import '../ui.dart';
+import '../widgets.dart';
 
 const _names = {
   'jellyfin': 'Jellyfin',
@@ -33,18 +35,24 @@ const _names = {
   'dns': 'Ad blocking',
 };
 const _icons = {
-  'jellyfin': Icons.live_tv,
-  'jellyseerr': Icons.playlist_add,
-  'navidrome': Icons.library_music,
-  'audiobookshelf': Icons.headphones,
-  'photos': Icons.photo_library,
-  'qbittorrent': Icons.download,
-  'vaultwarden': Icons.password,
-  'syncthing': Icons.sync,
-  'paperless': Icons.description,
-  'forgejo': Icons.code,
-  'dns': Icons.shield_outlined,
-  'portainer': Icons.view_in_ar,
+  'jellyfin': Icons.live_tv_rounded,
+  'jellyseerr': Icons.playlist_add_rounded,
+  'navidrome': Icons.library_music_rounded,
+  'audiobookshelf': Icons.headphones_rounded,
+  'photos': Icons.photo_library_rounded,
+  'sonarr': Icons.tv_rounded,
+  'radarr': Icons.movie_rounded,
+  'lidarr': Icons.album_rounded,
+  'prowlarr': Icons.travel_explore_rounded,
+  'bazarr': Icons.subtitles_rounded,
+  'qbittorrent': Icons.download_rounded,
+  'sabnzbd': Icons.cloud_download_rounded,
+  'vaultwarden': Icons.password_rounded,
+  'syncthing': Icons.sync_rounded,
+  'paperless': Icons.description_rounded,
+  'forgejo': Icons.code_rounded,
+  'dns': Icons.shield_rounded,
+  'portainer': Icons.view_in_ar_rounded,
 };
 
 String appName(String n) => _names[n.toLowerCase()] ?? (n.isEmpty ? n : n[0].toUpperCase() + n.substring(1));
@@ -70,39 +78,75 @@ class AppsTab extends StatelessWidget {
           ],
         );
       }
-      return GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 160, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.1),
-        itemCount: list.length,
-        itemBuilder: (context, i) {
-          final s = list[i] as Map;
-          final name = '${s['name']}';
-          return Card.outlined(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => WebAppScreen(gw: gw, service: s),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(_icons[name.toLowerCase()] ?? Icons.web, size: 36, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(height: 8),
-                    Text(appName(name), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
-                    if (s['auth'] == 'authelia') Text('signed in for you', style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+      final all = list.cast<Map>();
+      final family = all.where((s) => s['family'] == true).toList();
+      final tools = all.where((s) => s['family'] != true).toList();
+      Widget grid(List<Map> items) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 128,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.02,
+        ),
+        itemCount: items.length,
+        itemBuilder: (context, i) => _AppTile(gw: gw, service: items[i]),
+      );
+      Widget header(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      );
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          if (family.isNotEmpty) ...[header('Watch, listen, read'), grid(family)],
+          if (tools.isNotEmpty) ...[header('Run the server'), grid(tools)],
+        ],
       );
     },
   );
+}
+
+class _AppTile extends StatelessWidget {
+  final Gateway gw;
+  final Map service;
+  const _AppTile({required this.gw, required this.service});
+  @override
+  Widget build(BuildContext context) {
+    final name = '${service['name']}';
+    final cs = Theme.of(context).colorScheme;
+    final auto = service['auth'] == 'authelia' || const {'jellyfin', 'jellyseerr', 'navidrome', 'audiobookshelf'}.contains(name.toLowerCase());
+    return Material(
+      color: cs.surfaceContainer,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => WebAppScreen(gw: gw, service: service),
+          ),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Bubble(_icons[name.toLowerCase()] ?? Icons.public, Forge.app(name), size: 52),
+                  const SizedBox(height: 10),
+                  Text(appName(name), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                ],
+              ),
+            ),
+            if (auto) Positioned(top: 10, right: 10, child: Icon(Icons.key_rounded, size: 14, color: cs.onSurfaceVariant.withValues(alpha: 0.7))),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A web app inside the app. Behind Authelia it opens signed in (the gateway hands over the session).

@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../store.dart';
+import '../theme.dart';
 import '../ui.dart';
+import '../widgets.dart';
 
 /// Username (from the keyfile) + password; the keyfile signs the server's challenge.
 class LoginScreen extends StatefulWidget {
@@ -50,14 +52,24 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text(kf.serverName, style: t.headlineMedium),
+            const Center(child: AnvilMark(width: 120)),
+            const SizedBox(height: 22),
+            Text(
+              kf.serverName,
+              textAlign: TextAlign.center,
+              style: Forge.head(32, weight: FontWeight.w700, spacing: -0.8),
+            ),
             const SizedBox(height: 4),
-            Text(Uri.parse(kf.serverUrl).host, style: t.bodyMedium),
-            const SizedBox(height: 32),
+            Text(
+              Uri.parse(kf.serverUrl).host,
+              textAlign: TextAlign.center,
+              style: t.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 36),
             TextField(
               enabled: false,
               controller: TextEditingController(text: kf.user),
-              decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline), border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline_rounded)),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -70,27 +82,25 @@ class _LoginScreenState extends State<LoginScreen> {
               onSubmitted: (_) => _go(),
               decoration: InputDecoration(
                 labelText: 'Password',
-                prefixIcon: const Icon(Icons.lock_outline),
-                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(icon: Icon(_show ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => _show = !_show)),
               ),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                const Icon(Icons.key, size: 18),
+                Icon(Icons.key_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(child: Text('Keyfile for "${kf.device}" on this phone', style: t.bodySmall)),
               ],
             ),
             if (_error != null) ...[const SizedBox(height: 16), Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))],
             const SizedBox(height: 24),
-            FilledButton(
+            GlowButton(
               onPressed: _busy ? null : _go,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Sign in'),
-              ),
+              child: _busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF1A0E05)))
+                  : const Text('Sign in'),
             ),
           ],
         ),
