@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+- Server > Terminal: SSH into the server from anywhere the app works (admins). The app is a real SSH
+  client: it makes this phone's own key and adds it with your password (accepted only through the app,
+  removed when the phone is revoked), checks the server's host key, and asks for a 2FA code when SSH
+  wants one. A row of the keys a phone keyboard lacks: Esc, Tab, Ctrl, the arrows, ^C.
+- Server > Add-ons: extra services with their own controls, e.g. a Minecraft server: its status, the
+  buttons that fit it (start, stop, message the players, console commands, back up the world...) and
+  its log. Each panel comes from the server, so new controls appear without updating the app.
+- Needs serverforge's gateway after 1.9.0.
+
 ## 0.6.0
 
 - A new look: warm charcoal (or warm paper in light mode), an ember accent from the anvil, and Space

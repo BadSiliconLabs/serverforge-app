@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'addons.dart';
 import 'plugins.dart';
+import 'terminal_screen.dart';
 
 /// The settings that steer each risky module (a change to one makes that module's warning show).
 const _riskyKeys = {
@@ -126,12 +128,30 @@ class _ServerTabState extends State<ServerTab> {
               Card(
                 margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 clipBehavior: Clip.antiAlias,
-                child: NavTile(
-                  icon: Icons.extension_rounded,
-                  color: const Color(0xFF8E5CF6),
-                  title: 'Plugins',
-                  subtitle: 'Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PluginsScreen(gw: widget.gw))),
+                child: Column(
+                  children: [
+                    NavTile(
+                      icon: Icons.terminal_rounded,
+                      color: const Color(0xFF334155),
+                      title: 'Terminal',
+                      subtitle: 'SSH into the server, from anywhere the app works',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TerminalScreen(gw: widget.gw))),
+                    ),
+                    NavTile(
+                      icon: Icons.widgets_rounded,
+                      color: const Color(0xFF22C55E),
+                      title: 'Add-ons',
+                      subtitle: 'Extra services with their own controls, e.g. a Minecraft server',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddonsScreen(gw: widget.gw))),
+                    ),
+                    NavTile(
+                      icon: Icons.extension_rounded,
+                      color: const Color(0xFF8E5CF6),
+                      title: 'Plugins',
+                      subtitle: 'Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PluginsScreen(gw: widget.gw))),
+                    ),
+                  ],
                 ),
               ),
               Padding(
