@@ -44,6 +44,9 @@ dependencies:
   local_auth: ^3.0.4
   dartssh2: ^4.5.0
   xterm: ^4.0.0
+  workmanager: ^0.10.11
+  flutter_local_notifications: ^23.2.0
+  home_widget: ^0.11.0
 
 dev_dependencies:
   flutter_test:

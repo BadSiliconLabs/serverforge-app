@@ -13,12 +13,13 @@ val releaseKey: Properties? = rootProject.file("key.properties").takeIf { it.exi
 
 android {
     namespace = "org.serverforge.serverforge_app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(37, flutter.compileSdkVersion) // androidx.core 1.19 (home_widget, notifications) needs 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true // flutter_local_notifications
     }
 
     defaultConfig {
@@ -63,4 +64,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

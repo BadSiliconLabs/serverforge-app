@@ -6,10 +6,15 @@ import 'src/app_state.dart';
 import 'src/screens/home.dart';
 import 'src/screens/servers.dart';
 import 'src/store.dart';
+
+import 'package:workmanager/workmanager.dart';
+
+import 'src/background.dart';
 import 'src/theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  Workmanager().initialize(callbackDispatcher); // the background check (alerts, the widget), when it is on
   runApp(ServerforgeApp(state: AppState()..load()));
 }
 

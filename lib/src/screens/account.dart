@@ -1,8 +1,10 @@
+import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../about.dart';
 import '../api.dart';
 import '../app_state.dart';
+import '../background.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
@@ -79,6 +81,7 @@ class AccountTab extends StatelessWidget {
               ],
             ),
           ),
+          if (gw.isAdmin) _AlertsSwitch(gw: gw),
           Section('Your devices', [
             for (final d in devices)
               ListTile(
@@ -217,6 +220,71 @@ class _AuditScreen extends StatelessWidget {
           );
         },
       ),
+    ),
+  );
+}
+
+/// Alerts on this phone, and the home-screen widget: a read-only watch token for the background check.
+class _AlertsSwitch extends StatefulWidget {
+  final Gateway gw;
+  const _AlertsSwitch({required this.gw});
+  @override
+  State<_AlertsSwitch> createState() => _AlertsSwitchState();
+}
+
+class _AlertsSwitchState extends State<_AlertsSwitch> {
+  bool? _on;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Watch.watching(widget.gw.kf.serverId).then((v) => mounted ? setState(() => _on = v) : null);
+  }
+
+  Future<void> _set(bool on) async {
+    setState(() => _busy = true);
+    try {
+      if (on) {
+        final r = await widget.gw.post('/api/v1/me/watch') as Map;
+        await Watch.add(widget.gw.kf, widget.gw.caPem, '${r['watch']}');
+      } else {
+        await Watch.remove(widget.gw.kf.serverId);
+      }
+      if (mounted) setState(() => _on = on);
+    } catch (e) {
+      if (mounted) toast(context, errText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        SwitchListTile(
+          secondary: const Bubble(Icons.notifications_active_rounded, Color(0xFFF59E0B), size: 40),
+          title: const Text('Alerts on this phone'),
+          subtitle: const Text('A notification when something needs you (checked every 15 minutes), and the home-screen widget'),
+          value: _on ?? false,
+          onChanged: _on == null || _busy ? null : _set,
+        ),
+        if (_on == true)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: TextButton.icon(
+                onPressed: () => HomeWidget.requestPinWidget(qualifiedAndroidName: 'org.serverforge.serverforge_app.ServerWidget'),
+                icon: const Icon(Icons.widgets_rounded),
+                label: const Text('Put the widget on the home screen'),
+              ),
+            ),
+          ),
+      ],
     ),
   );
 }

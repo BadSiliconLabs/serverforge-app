@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the anvil (anvil/art/anvil.svg in serverforge), white: the notifications' small icon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="400" android:viewportHeight="400">
+    <group android:translateY="80">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M 10 80 C 60 60, 110 44, 160 40 L 370 40 L 370 80 C 338 82, 302 92, 292 120 C 286 138, 288 150, 302 162 C 318 172, 336 178, 350 182 L 350 200 L 272 200 C 264 184, 196 184, 188 200 L 110 200 L 110 182 C 124 178, 142 172, 158 162 C 172 150, 174 138, 168 120 C 158 96, 112 92, 10 80 Z"/>
+    </group>
+</vector>
