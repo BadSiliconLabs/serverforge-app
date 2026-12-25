@@ -1,0 +1,21 @@
+serverforge app
+Copyright (C) 2026 BadSiliconLabs
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version. See LICENSE for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+Affero General Public License for more details.
+
+Additional term (GNU AGPL version 3, section 7(b)): attribution
+---------------------------------------------------------------
+Copies and modified versions of the serverforge app, including versions offered to users over a network,
+must keep this NOTICE file, and must keep a reasonable credit to the original work in their
+documentation and on the app's About screen, in the form:
+
+    Based on the serverforge app by BadSiliconLabs (https://github.com/BadSiliconLabs/serverforge-app)
+
+A modified version must not claim to be the original serverforge app, and must be marked as changed
+(GNU AGPL section 5(a)).
