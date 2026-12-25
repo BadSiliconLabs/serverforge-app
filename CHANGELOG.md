@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Account > Change password (your other devices are signed out).
 - Audiobookshelf opens signed in too.
 - Navidrome (Music) opens signed in: the server's account for admins, their own for family accounts.
 - Jellyseerr opens signed in, with the same Jellyfin account (needs serverforge's gateway after 1.9.0).

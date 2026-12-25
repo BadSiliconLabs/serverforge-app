@@ -45,6 +45,12 @@ class AccountTab extends StatelessWidget {
               subtitle: const Text('Sign-ins, requests and changes'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _AuditScreen(gw: gw))),
             ),
+          ListTile(
+            leading: const Icon(Icons.password),
+            title: const Text('Change password'),
+            subtitle: const Text('Your other devices are signed out'),
+            onTap: () => _changePassword(context, gw),
+          ),
           ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), onTap: () => showAbout(context)),
           const Divider(),
           ListTile(
@@ -56,6 +62,53 @@ class AccountTab extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+Future<void> _changePassword(BuildContext context, Gateway gw) async {
+  final cur = TextEditingController(), a = TextEditingController(), b = TextEditingController();
+  String? err;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        Future<void> save() async {
+          if (a.text.length < 10) return set(() => err = 'At least 10 characters');
+          if (a.text != b.text) return set(() => err = 'The two new passwords differ');
+          try {
+            await gw.post('/api/v1/me/password', {'current': cur.text, 'new': a.text});
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (context.mounted) toast(context, 'Password changed. Your other devices sign in again with it.');
+          } catch (e) {
+            set(() => err = errText(e));
+          }
+        }
+
+        InputDecoration deco(String label) => InputDecoration(labelText: label, border: const OutlineInputBorder());
+        return AlertDialog(
+          title: const Text('Change password'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: cur, obscureText: true, autofocus: true, decoration: deco('Current password')),
+              const SizedBox(height: 12),
+              TextField(controller: a, obscureText: true, decoration: deco('New password')),
+              const SizedBox(height: 12),
+              TextField(controller: b, obscureText: true, decoration: deco('New password again'), onSubmitted: (_) => save()),
+              if (err != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(err!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: save, child: const Text('Change')),
+          ],
+        );
+      },
+    ),
   );
 }
 
