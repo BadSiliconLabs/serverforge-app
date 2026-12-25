@@ -47,6 +47,7 @@ dependencies:
   workmanager: ^0.10.11
   flutter_local_notifications: ^23.2.0
   home_widget: ^0.11.0
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

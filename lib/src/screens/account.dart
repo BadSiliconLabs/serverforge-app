@@ -8,6 +8,7 @@ import '../background.dart';
 import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'people.dart';
 
 String _date(num? t) {
   if (t == null) return 'never';
@@ -100,6 +101,14 @@ class AccountTab extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                if (gw.isAdmin)
+                  NavTile(
+                    icon: Icons.group_rounded,
+                    color: const Color(0xFF8E5CF6),
+                    title: 'People',
+                    subtitle: 'Add family, a keyfile for a new phone, a new password',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PeopleScreen(gw: gw))),
+                  ),
                 if (gw.isAdmin)
                   NavTile(
                     icon: Icons.history_rounded,
