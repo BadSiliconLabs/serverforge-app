@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Color;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import 'tokens.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:workmanager/workmanager.dart';
@@ -97,7 +99,7 @@ class Watch {
                 importance: Importance.high,
                 priority: Priority.high,
                 icon: '@drawable/ic_stat_anvil',
-                color: Color(0xFFFF7A1A),
+                color: Tokens.ember2,
                 styleInformation: BigTextStyleInformation(''),
               ),
             ),

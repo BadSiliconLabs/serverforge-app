@@ -64,14 +64,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                   children: [
-                    _Chart(title: 'CPU', unit: '%', series: [s('cpu')], colors: const [Forge.ember], max: 100, times: times, hours: _hours),
-                    _Chart(title: 'Memory', unit: '%', series: [s('mem')], colors: const [Color(0xFF8E5CF6)], max: 100, times: times, hours: _hours),
-                    _Chart(title: 'Disk', unit: '%', series: [s('disk')], colors: const [Color(0xFF0EA5E9)], max: 100, times: times, hours: _hours),
+                    _Chart(title: 'CPU', unit: '%', series: [s('cpu')], colors: const [Tokens.chartCpu], max: 100, times: times, hours: _hours),
+                    _Chart(title: 'Memory', unit: '%', series: [s('mem')], colors: const [Tokens.chartMem], max: 100, times: times, hours: _hours),
+                    _Chart(title: 'Disk', unit: '%', series: [s('disk')], colors: const [Tokens.chartDisk], max: 100, times: times, hours: _hours),
                     _Chart(
                       title: 'Network',
                       unit: 'rate',
                       series: [s('rx'), s('tx')],
-                      colors: const [Forge.ok, Color(0xFFF59E0B)],
+                      colors: const [Tokens.chartNetIn, Tokens.chartNetOut],
                       legend: const ['in', 'out'],
                       times: times,
                       hours: _hours,

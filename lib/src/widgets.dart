@@ -16,7 +16,7 @@ class Ring extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final c = color ?? (value > 0.9 ? Forge.bad : (value > 0.75 ? Forge.emberLight : cs.primary));
+    final c = color ?? (value >= 0.9 ? Forge.bad : (value >= 0.75 ? Forge.warn : cs.primary)); // as the dashboard's rings
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -128,7 +128,7 @@ class GlowButton extends StatelessWidget {
             height: 56,
             child: Center(
               child: DefaultTextStyle.merge(
-                style: Forge.head(17, weight: FontWeight.w700, color: const Color(0xFF1A0E05)),
+                style: Forge.head(17, weight: FontWeight.w700, color: Tokens.emberInk),
                 child: child,
               ),
             ),

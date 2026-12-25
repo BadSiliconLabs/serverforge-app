@@ -205,7 +205,7 @@ class _ServersScreenState extends State<ServersScreen> {
                                 ),
                                 child: Text(
                                   s.kf.serverName.isEmpty ? '?' : s.kf.serverName[0].toUpperCase(),
-                                  style: Forge.head(22, weight: FontWeight.w700, color: const Color(0xFF1A0E05)),
+                                  style: Forge.head(22, weight: FontWeight.w700, color: Tokens.emberInk),
                                 ),
                               ),
                               const SizedBox(width: 14),

@@ -216,9 +216,9 @@ class _TerminalScreenState extends State<TerminalScreen> {
     final cs = Theme.of(context).colorScheme;
     final user = _info?['user'];
     return Scaffold(
-      backgroundColor: const Color(0xFF0E0C10),
+      backgroundColor: TokensDark.surfaceLowest,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0E0C10),
+        backgroundColor: TokensDark.surfaceLowest,
         foregroundColor: Colors.white,
         title: Text(
           user == null ? 'Terminal' : '$user@${widget.gw.kf.serverName}',
@@ -317,7 +317,7 @@ class _Keys extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
               label,
-              style: TextStyle(color: on ? const Color(0xFF1A0E05) : Colors.white, fontWeight: FontWeight.w700),
+              style: TextStyle(color: on ? Tokens.emberInk : Colors.white, fontWeight: FontWeight.w700),
             ),
           ),
         ),

@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
             GlowButton(
               onPressed: _busy ? null : _go,
               child: _busy
-                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF1A0E05)))
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Tokens.emberInk))
                   : const Text('Sign in'),
             ),
           ],

@@ -130,7 +130,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: const Color(0xFF0E0C10), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: TokensDark.surfaceLowest, borderRadius: BorderRadius.circular(10)),
                     child: SelectableText(log.map(shortTime).join('\n'), style: mono.copyWith(fontSize: 11, color: const Color(0xFFDAD3DC))),
                   ),
                 ],
@@ -227,7 +227,7 @@ class _ContainerScreenState extends State<ContainerScreen> {
                 ? const EmptyState(icon: Icons.notes_rounded, text: 'Nothing in its log yet.')
                 : Container(
                     margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    decoration: BoxDecoration(color: const Color(0xFF0E0C10), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: TokensDark.surfaceLowest, borderRadius: BorderRadius.circular(16)),
                     clipBehavior: Clip.antiAlias,
                     child: Scrollbar(
                       controller: _scroll,

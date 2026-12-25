@@ -815,7 +815,7 @@ class _ConsoleBlockState extends State<_ConsoleBlock> {
     children: [
       Expanded(
         child: Container(
-          color: const Color(0xFF0E0C10),
+          color: TokensDark.surfaceLowest,
           width: double.infinity,
           child: SingleChildScrollView(
             controller: _scroll,
@@ -1201,7 +1201,7 @@ class _AddonPreviewScreenState extends State<AddonPreviewScreen> {
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: const Color(0xFF0E0C10), borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(color: TokensDark.surfaceLowest, borderRadius: BorderRadius.circular(12)),
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: SelectableText(

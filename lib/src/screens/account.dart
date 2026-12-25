@@ -46,7 +46,7 @@ class AccountTab extends StatelessWidget {
                   ),
                   child: Text(
                     name.isEmpty ? '?' : name[0].toUpperCase(),
-                    style: Forge.head(30, weight: FontWeight.w700, color: const Color(0xFF1A0E05)),
+                    style: Forge.head(30, weight: FontWeight.w700, color: Tokens.emberInk),
                   ),
                 ),
                 const SizedBox(width: 16),

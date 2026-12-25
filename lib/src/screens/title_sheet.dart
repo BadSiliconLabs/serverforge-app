@@ -100,7 +100,7 @@ class _TitleSheet extends StatelessWidget {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.download_rounded, color: Color(0xFF1A0E05)),
+                Icon(Icons.download_rounded, color: Tokens.emberInk),
                 SizedBox(width: 8),
                 Text('Get it'),
               ],
