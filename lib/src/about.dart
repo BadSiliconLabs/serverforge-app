@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-const appVersion = '0.2.0';
+const appVersion = '0.3.0';
 
 void showAbout(BuildContext context) => showAboutDialog(
   context: context,

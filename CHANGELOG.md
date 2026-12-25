@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Plugins (Server > Plugins, admins): every service on the server that has plugins, in one place.
+  Jellyfin (installed and catalog, on/off, remove, restart, each plugin's settings), Navidrome (.ndp
+  plugins from an https address, shown before installing: author, permissions, SHA-256; settings and
+  allowed hosts), Nextcloud apps and their settings, CrowdSec hub collections, parsers and scenarios
+  (filter, categories), qBittorrent search plugins. What you install or set is kept: every serverforge
+  run installs it again. Needs serverforge's `plugins` module.
+
 ## 0.2.0
 
 - Jellyfin opens signed in (admin accounts; needs serverforge's gateway from 2026-12-25 or later).

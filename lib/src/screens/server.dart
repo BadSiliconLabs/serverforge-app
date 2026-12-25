@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import 'plugins.dart';
 
 /// The settings that steer each risky module (a change to one makes that module's warning show).
 const _riskyKeys = {
@@ -121,6 +122,14 @@ class _ServerTabState extends State<ServerTab> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 96),
             children: [
+              ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: const Text('Plugins'),
+                subtitle: const Text('Jellyfin, Navidrome, Nextcloud, CrowdSec, qBittorrent'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PluginsScreen(gw: widget.gw))),
+              ),
+              const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: SearchBar(hintText: 'Find or add a setting', leading: const Icon(Icons.search), onChanged: (v) => setState(() => _filter = v)),
