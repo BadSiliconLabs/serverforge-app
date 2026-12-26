@@ -105,6 +105,7 @@ class OverviewTab extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (s['gpu'] is Map) ...[const SizedBox(height: 8), _GpuRow(s['gpu'] as Map)],
                   const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -277,4 +278,48 @@ class _Pill extends StatelessWidget {
       style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
     ),
   );
+}
+
+/// The GPU the gpu module set up, and how busy it is now (the busiest engine; video is the transcoding engine).
+class _GpuRow extends StatelessWidget {
+  final Map g;
+  const _GpuRow(this.g);
+
+  static String short(String m) {
+    final b = RegExp(r'\[(.+)\]').firstMatch(m);
+    return (b?.group(1) ?? m).replaceAll(RegExp(r'^(Intel Corporation|NVIDIA Corporation|Advanced Micro Devices, Inc\.)\s*'), '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme, t = Theme.of(context).textTheme;
+    final busy = (g['busy'] as num?)?.toDouble(), video = (g['video'] as num?)?.toDouble(), temp = g['temp_c'] as num?;
+    final how = '${g['method'] ?? ''}'.toUpperCase();
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(Icons.memory_rounded, color: g['reboot_pending'] == true ? Forge.warn : cs.primary, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(short('${g['model'] ?? 'GPU'}'), style: t.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  g['reboot_pending'] == true
+                      ? 'reboot once to finish its setup'
+                      : [if (how.isNotEmpty) how, if (video != null) 'video ${video.round()}%', if (temp != null) '${temp.round()}°C'].join(' · '),
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+          if (busy != null) _Pill('${busy.round()}% busy', busy >= 90 ? Forge.warn : cs.primary),
+        ],
+      ),
+    );
+  }
 }

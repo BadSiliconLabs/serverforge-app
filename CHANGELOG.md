@@ -17,6 +17,7 @@
 - Backups: *Set up a copy elsewhere*, a short wizard for Backblaze B2, S3 storage or a friend's server over
   SFTP (this server's own key to add there, their fingerprint to confirm); then the usual plan to approve.
 - Overview: History as a row like the apps row.
+- Overview: the GPU (when the server has one set up) and how busy it is now, with the video engine and its temperature.
 - Needs serverforge 1.11 (People, History, updates, themes, backups).
 
 ## 0.9.0
