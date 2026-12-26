@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'backup_target.dart';
 import 'overview.dart' show bytes;
 
 /// The backups: how the last run went, where they go (this machine or somewhere else), what the repository holds,
@@ -34,6 +35,11 @@ class BackupsScreen extends StatelessWidget {
     'swift' => 'OpenStack Swift',
     _ => 'this machine',
   };
+
+  Future<void> _target(BuildContext context, Future<void> Function() reload) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupTargetScreen(gw: gw)));
+    await reload();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -112,6 +118,15 @@ class BackupsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              if (offsite)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _target(context, reload),
+                    icon: const Icon(Icons.edit_location_alt_rounded),
+                    label: const Text('Send them somewhere else'),
+                  ),
+                ),
               if (!offsite)
                 Card(
                   color: Forge.ember.withValues(alpha: 0.10),
@@ -140,11 +155,11 @@ class BackupsScreen extends StatelessWidget {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ],
-                        const SizedBox(height: 10),
-                        Text(
-                          'How: in Server set RESTIC_REPOSITORY (e.g. b2:my-bucket:server, or sftp:backup@friends-house:/srv/backups), '
-                          'and put the storage\'s keys in /etc/restic/env.local on the server (root-only); then apply.',
-                          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: () => _target(context, reload),
+                          icon: const Icon(Icons.cloud_upload_rounded),
+                          label: const Text('Set up a copy elsewhere'),
                         ),
                       ],
                     ),
