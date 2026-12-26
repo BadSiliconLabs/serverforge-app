@@ -155,6 +155,7 @@ abstract final class Tokens {
     'dns': Color(0xFF10B981),
     'adguard': Color(0xFF10B981),
     'portainer': Color(0xFF0284C7),
+    'uptime': Color(0xFF5CDD8B),
   };
 }
 

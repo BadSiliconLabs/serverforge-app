@@ -105,13 +105,29 @@ class OverviewTab extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HistoryScreen(gw: gw))),
-                      icon: const Icon(Icons.show_chart_rounded, size: 18),
-                      label: const Text('History'),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Material(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HistoryScreen(gw: gw))),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(Icons.show_chart_rounded, color: cs.primary, size: 22),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text('History', style: t.titleSmall)),
+                              Text('6 h to a month', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+                              const SizedBox(width: 4),
+                              Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
