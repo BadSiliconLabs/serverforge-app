@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import '../ui.dart';
 import '../widgets.dart';
+import 'backups.dart';
 import 'files.dart';
 import 'plugins.dart';
 import 'terminal_screen.dart';
@@ -143,6 +145,13 @@ class _ServerTabState extends State<ServerTab> {
                       title: 'Files',
                       subtitle: 'The NAS shares: browse them, save a file on this phone',
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilesScreen(gw: widget.gw))),
+                    ),
+                    NavTile(
+                      icon: Icons.backup_rounded,
+                      color: Forge.okDeep,
+                      title: 'Backups',
+                      subtitle: 'The last one, where they go, what a copy elsewhere costs',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupsScreen(gw: widget.gw))),
                     ),
                     NavTile(
                       icon: Icons.extension_rounded,

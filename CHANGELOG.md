@@ -12,7 +12,10 @@
   its SHA-256, what it loads from outside), or Jellyfin's own.
 - The theme comes from serverforge's design tokens (tokens.dart), shared with the dashboard and Jellyfin's
   Forge: a deeper ember in the light theme so text on it reads well; rings amber from 75%, red from 90%.
-- Needs serverforge 1.11 (People, History, updates, themes).
+- Backups (Server): the last one, where they go, the size and snapshots, the next run; while they stay on the
+  server itself, why a copy elsewhere matters and what it would cost for their size.
+- Overview: History as a row like the apps row.
+- Needs serverforge 1.11 (People, History, updates, themes, backups).
 
 ## 0.9.0
 
