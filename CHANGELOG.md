@@ -14,6 +14,8 @@
   Forge: a deeper ember in the light theme so text on it reads well; rings amber from 75%, red from 90%.
 - Backups (Server): the last one, where they go, the size and snapshots, the next run; while they stay on the
   server itself, why a copy elsewhere matters and what it would cost for their size.
+- Backups: *Set up a copy elsewhere*, a short wizard for Backblaze B2, S3 storage or a friend's server over
+  SFTP (this server's own key to add there, their fingerprint to confirm); then the usual plan to approve.
 - Overview: History as a row like the apps row.
 - Needs serverforge 1.11 (People, History, updates, themes, backups).
 
