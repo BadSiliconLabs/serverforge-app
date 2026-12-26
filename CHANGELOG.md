@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.10.0)
+## 0.10.0
 
 - People (Account, admins): add family or admins, a keyfile as a QR code to scan on their phone (and their
   password, shown once), a keyfile for another device, a new password, revoke a device, remove someone.
@@ -19,6 +19,7 @@
 - Overview: History as a row like the apps row.
 - Overview: the GPU (when the server has one set up) and how busy it is now, with the video engine and its temperature.
 - Needs serverforge 1.11 (People, History, updates, themes, backups).
+- About showed version 0.5.0 since that release: it shows the real version again.
 
 ## 0.9.0
 
