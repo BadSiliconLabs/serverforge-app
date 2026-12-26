@@ -33,6 +33,7 @@ const _names = {
   'syncthing': 'Sync',
   'paperless': 'Documents',
   'forgejo': 'Git',
+  'uptime': 'Uptime',
   'dns': 'Ad blocking',
 };
 const _icons = {
@@ -52,6 +53,7 @@ const _icons = {
   'syncthing': Icons.sync_rounded,
   'paperless': Icons.description_rounded,
   'forgejo': Icons.code_rounded,
+  'uptime': Icons.monitor_heart_rounded,
   'dns': Icons.shield_rounded,
   'portainer': Icons.view_in_ar_rounded,
 };
